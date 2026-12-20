@@ -1,8 +1,9 @@
-import { Redis } from "@upstash/redis";
 import { NextResponse } from "next/server";
 
+import { remasDb, STATE_KEY } from "@/lib/remas-db";
+
 /* Saved state for /remas, kept in one Redis hash. */
-const HASH = "remas:state";
+const HASH = STATE_KEY;
 
 /* Allowed keys and the largest JSON size each may hold. */
 const LIMITS: Record<string, number> = {
@@ -20,24 +21,18 @@ const LIMITS: Record<string, number> = {
   words: 200,
 };
 
-function redis() {
-  const url = process.env.KV_REST_API_URL ?? process.env.UPSTASH_REDIS_REST_URL;
-  const token = process.env.KV_REST_API_TOKEN ?? process.env.UPSTASH_REDIS_REST_TOKEN;
-  if (!url || !token) return null;
-  return new Redis({ url, token });
-}
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const db = redis();
+  const db = remasDb();
   if (!db) return NextResponse.json({ ok: false, error: "no-db" }, { status: 503 });
   const state = (await db.hgetall<Record<string, unknown>>(HASH)) ?? {};
   return NextResponse.json({ ok: true, state }, { headers: { "Cache-Control": "no-store" } });
 }
 
 export async function POST(req: Request) {
-  const db = redis();
+  const db = remasDb();
   if (!db) return NextResponse.json({ ok: false, error: "no-db" }, { status: 503 });
 
   let body: { key?: unknown; value?: unknown };

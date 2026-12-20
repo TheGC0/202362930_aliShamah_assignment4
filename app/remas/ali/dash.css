@@ -1,0 +1,45 @@
+@font-face { font-family: "Thmanyah Sans"; src: url("/fonts/thmanyah/thmanyahsans-Regular.woff2") format("woff2"); font-weight: 400 500; font-display: swap; }
+@font-face { font-family: "Thmanyah Sans"; src: url("/fonts/thmanyah/thmanyahsans-Bold.woff2") format("woff2"); font-weight: 600 900; font-display: swap; }
+@font-face { font-family: "Thmanyah Serif"; src: url("/fonts/thmanyah/thmanyahserifdisplay-Bold.woff2") format("woff2"); font-weight: 400 900; font-display: swap; }
+
+.dash-root { --cream: #f3e6c4; --muted: #9fb0cc; --line: rgba(243, 230, 196, 0.14); position: fixed; inset: 0; z-index: 99999; overflow-y: auto; background: #050b17; color: #e6ecf5; font-family: "Thmanyah Sans", system-ui, sans-serif; }
+.dash-main { max-width: 1040px; margin: 0 auto; padding: 36px 20px 60px; }
+.dash-head { display: flex; align-items: flex-end; justify-content: space-between; border-bottom: 1px solid var(--line); padding-bottom: 16px; margin-bottom: 22px; }
+.dash-kicker { margin: 0; color: var(--muted); font-size: 14px; }
+.dash-head h1 { margin: 0; font-family: "Thmanyah Serif", serif; font-size: 48px; line-height: 1.2; color: var(--cream); }
+.dash-live { font-size: 13px; color: var(--muted); display: inline-flex; align-items: center; gap: 8px; }
+.dash-live::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #55607a; }
+.dash-live--on { color: #8be0b0; }
+.dash-live--on::before { background: #4ccf8a; box-shadow: 0 0 0 4px rgba(76, 207, 138, 0.18); }
+
+.dash-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 22px; }
+.dash-tile { border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; background: rgba(255, 255, 255, 0.02); }
+.dash-tile__label { font-size: 12px; color: var(--muted); }
+.dash-tile__value { font-size: 22px; font-weight: 700; color: var(--cream); }
+.dash-tile__sub { font-size: 12px; color: var(--muted); }
+
+.dash-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; align-items: start; }
+.dash-card { border: 1px solid var(--line); border-radius: 8px; padding: 18px; background: rgba(255, 255, 255, 0.02); }
+.dash-card--wide { grid-column: 1 / -1; }
+.dash-card h2 { margin: 0 0 12px; font-family: "Thmanyah Serif", serif; font-size: 20px; color: var(--cream); }
+.dash-h2-gap { margin-top: 22px !important; }
+.dash-empty { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.7; }
+
+.dash-notes, .dash-list, .dash-feed { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.dash-notes li { border-right: 2px solid var(--cream); padding: 4px 12px 4px 0; }
+.dash-notes p { margin: 0 0 4px; font-size: 15px; line-height: 1.7; color: #fff; white-space: pre-wrap; }
+.dash-notes time, .dash-feed time { font-size: 12px; color: var(--muted); }
+.dash-list li { font-size: 15px; }
+
+.dash-feed li { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.dash-feed li:last-child { border-bottom: 0; }
+.dash-feed__icon { width: 30px; flex-shrink: 0; text-align: center; font-size: 18px; }
+.dash-feed p { margin: 0 0 2px; font-size: 15px; }
+.dash-feed__detail { color: var(--cream); }
+.dash-foot { margin-top: 20px; text-align: center; color: var(--muted); font-size: 12px; }
+
+@media (max-width: 800px) {
+  .dash-tiles { grid-template-columns: repeat(2, 1fr); }
+  .dash-grid { grid-template-columns: 1fr; }
+  .dash-head h1 { font-size: 38px; }
+}

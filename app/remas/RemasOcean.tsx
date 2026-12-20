@@ -183,6 +183,16 @@ function isBirthdayToday(now: Date) {
   return now.getDate() === BIRTH.day && now.getMonth() === BIRTH.month - 1;
 }
 function pad(n: number) { return String(n).padStart(2, "0"); }
+/* activity log (shown on Ali's dashboard) */
+function track(type: string, detail?: string) {
+  fetch("/api/remas/event", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ type, detail }),
+    keepalive: true,
+  }).catch(() => {});
+}
+
 /* saved state lives in the database (see app/api/remas/route.ts) */
 const pending: Record<string, ReturnType<typeof setTimeout>> = {};
 function save(key: string, v: unknown) {
@@ -318,6 +328,10 @@ export function RemasOcean() {
     const t = setInterval(() => setMeter(m => Math.min(100, m + 2)), 40);
     return () => clearInterval(t);
   }, [holding]);
+
+  /* love meter filled */
+  const meterDone = meter >= 100;
+  useEffect(() => { if (meterDone) track("meter"); }, [meterDone]);
 
   /* night sea canvas */
   useEffect(() => {
@@ -526,6 +540,7 @@ export function RemasOcean() {
     save("pearls", arr);
     playChime(NOTES[arr.length + 2], 0.1);
     spawnHearts(e.clientX, e.clientY, arr.length === PEARLS ? 16 : 5, ["🤍", "✨", "🫧"]);
+    track("pearl", `${arr.length}/${PEARLS}`);
   };
   const pearl = (i: number) => pearls.includes(i) ? null : (
     <button className={`remas-pearl remas-pearl--${i}`} onClick={(e) => findPearl(i, e)} aria-label="لؤلؤة" />
@@ -554,6 +569,7 @@ export function RemasOcean() {
     setCapsule(c);
     save("capsule", c);
     setCapsuleDraft("");
+    track("capsule");
   };
 
   /* ── scratch card ── */
@@ -590,6 +606,7 @@ export function RemasOcean() {
       if (clear / (d.length / 64) > 0.5) {
         setScratched(true);
         save("scratched", true);
+        track("scratch");
         spawnHearts(e.clientX, e.clientY, 14, ["🎁", "💙", "✨", "🌊"]);
       }
     }
@@ -603,6 +620,7 @@ export function RemasOcean() {
     setLanterns(ls => { const arr = [...ls, l].slice(-20); save("lanterns", arr); return arr.map(x => x.id === l.id ? { ...x, fresh: true } : x); });
     setLanternText("");
     playChime(NOTES[5], 0.08);
+    track("lantern", text);
   };
   const showLantern = (id: number) => {
     setLanternShown(id);
@@ -629,6 +647,7 @@ export function RemasOcean() {
     const text = boatText.trim();
     if (!text || sailing) return;
     setSailing(true);
+    track("boat", text);
     setTimeout(() => {
       window.open(`${WHATSAPP}?text=${encodeURIComponent(`⛵ قارب من البحر:\n${text}`)}`, "_blank", "noopener");
       setSailing(false);
@@ -652,6 +671,7 @@ export function RemasOcean() {
   useEffect(() => {
     if (!allBlown) return;
     micRef.current?.stop();
+    track("candles");
     const w = window.innerWidth, h = window.innerHeight;
     for (let k = 0; k < 5; k++) {
       setTimeout(() => spawnHearts(w * (0.2 + Math.random() * 0.6), h * (0.4 + Math.random() * 0.3), 10, ["🎉", "🎊", "💙", "✨", "🎂", "🩵"]), k * 220);
@@ -759,7 +779,9 @@ export function RemasOcean() {
     setBottleShaking(true);
     setTimeout(() => {
       setBottleShaking(false);
-      setBottleMsg(BOTTLE_MESSAGES[Math.floor(Math.random() * BOTTLE_MESSAGES.length)]);
+      const msg = BOTTLE_MESSAGES[Math.floor(Math.random() * BOTTLE_MESSAGES.length)];
+      setBottleMsg(msg);
+      track("bottle", msg);
     }, 650);
   };
 
@@ -767,11 +789,11 @@ export function RemasOcean() {
     setNoTries(n => n + 1);
     setNoPos({ x: Math.random() * 160 - 80, y: Math.random() * 120 - 60 });
   };
-  const onYes = (e: React.MouseEvent<HTMLButtonElement>) => { setSaidYes(true); save("saidYes", true); spawnHearts(e.clientX, e.clientY, 18); };
+  const onYes = (e: React.MouseEvent<HTMLButtonElement>) => { setSaidYes(true); save("saidYes", true); track("yes", noTries ? `بعد ما حاولت تضغط «لا» ${noTries} مرة` : undefined); spawnHearts(e.clientX, e.clientY, 18); };
 
   const makeWish = () => {
     if (wish === 0) { setWish(1); return; }
-    if (wish === 1) { setShooting(true); setWish(2); setTimeout(() => setShooting(false), 1600); }
+    if (wish === 1) { track("moon"); setShooting(true); setWish(2); setTimeout(() => setShooting(false), 1600); }
   };
 
   const setMood = (m: typeof MOODS[number], e: React.MouseEvent<HTMLButtonElement>) => {
@@ -783,6 +805,7 @@ export function RemasOcean() {
       return arr;
     });
     setNews(m.news);
+    track("mood", `${m.emoji} ${m.label}`);
     if (m.delta < 0) { setCrash(true); setTimeout(() => setCrash(false), 700); spawnHearts(e.clientX, e.clientY, 5, ["📉", "💸", "😰"]); }
     else spawnHearts(e.clientX, e.clientY, 6, ["📈", "💙", "🤑"]);
   };
@@ -792,11 +815,14 @@ export function RemasOcean() {
     const arr = [...used, id];
     setUsed(arr);
     save("coupons", arr);
+    const cp = COUPONS.find(x => x.id === id);
+    track("coupon", cp ? `${cp.emoji} ${cp.title}` : id);
   };
 
   const runCommand = (c: typeof COMMANDS[number]) => {
     setCmdBusy(true);
     setCmdReply(null);
+    track("command", `${c.emoji} ${c.label}`);
     setTimeout(() => { setCmdBusy(false); setCmdReply(c.reply); }, 900);
   };
 
@@ -868,7 +894,7 @@ export function RemasOcean() {
       {shooting && <span className="remas-shooting" aria-hidden>✨</span>}
       {opened && (
         <div className="remas-player" dir="rtl">
-          <button className="remas-player__btn" onClick={() => playMusic(!musicOn)} aria-label={musicOn ? "إيقاف الأغنية" : "تشغيل الأغنية"}>
+          <button className="remas-player__btn" onClick={() => { track(musicOn ? "music-off" : "music-on"); playMusic(!musicOn); }} aria-label={musicOn ? "إيقاف الأغنية" : "تشغيل الأغنية"}>
             {musicOn
               ? <svg viewBox="0 0 16 16" aria-hidden><rect x="4" y="3" width="2.6" height="10" rx="0.8" /><rect x="9.4" y="3" width="2.6" height="10" rx="0.8" /></svg>
               : <svg viewBox="0 0 16 16" aria-hidden><path d="M5 3.2v9.6a.6.6 0 0 0 .9.5l7.6-4.8a.6.6 0 0 0 0-1L5.9 2.7a.6.6 0 0 0-.9.5z" /></svg>}
@@ -912,7 +938,7 @@ export function RemasOcean() {
 
       {!opened && (
         <div className="remas-intro">
-          <button className="remas-shell" onClick={() => { setOpened(true); playMusic(true); }} aria-label="افتحي">
+          <button className="remas-shell" onClick={() => { setOpened(true); playMusic(true); track("open"); }} aria-label="افتحي">
             <span className="remas-shell__emoji">🐚</span>
             <span className="remas-shell__hint">اضغطي على الصدفة يا ريماس</span>
           </button>
@@ -932,7 +958,7 @@ export function RemasOcean() {
               <span className="remas-stamp__mid">{stats?.turning ?? 20}</span>
             </div>
             <p className="remas-kicker">{stats?.today ? "كل عام وانتِ بخير" : "إلى"}</p>
-            <h1 className="remas-name" onClick={(e) => { e.stopPropagation(); setNameTaps(n => n + 1); }}>
+            <h1 className="remas-name" onClick={(e) => { e.stopPropagation(); setNameTaps(n => { if (n + 1 === 5) track("secret"); return n + 1; }); }}>
               <span key={nameIdx} className="remas-name__word">{NAMES[nameIdx]}</span>
             </h1>
             {nameTaps >= 5 && <p className="remas-secret remas-pop">🤫 لقيتي السر: أنا أحبك أكثر مما تتوقعين، ومما أقدر أكتب</p>}
@@ -977,7 +1003,7 @@ export function RemasOcean() {
               <div className="remas-doors__grid">
                 {doors.map((d, i) => (
                   <button key={i} className={`remas-door ${d.open ? "" : "remas-door--locked"} ${door === i ? "remas-door--active" : ""}`}
-                    disabled={!d.open} onClick={() => setDoor(door === i ? null : i)}>
+                    disabled={!d.open} onClick={() => { if (door !== i) track("door", `${d.day} ديسمبر`); setDoor(door === i ? null : i); }}>
                     <b>{d.day}</b><small>{d.open ? (door === i ? "مفتوح" : "افتحي") : "🔒"}</small>
                   </button>
                 ))}
@@ -1108,6 +1134,7 @@ export function RemasOcean() {
                     if (stars.has(i)) return;
                     setStars(s => { const n = new Set(s).add(i); save("stars", [...n]); return n; });
                     playChime(NOTES[i % NOTES.length], 0.1);
+                    if (stars.size + 1 === HEART_STARS.length) track("stars");
                     if (stars.size + 1 === HEART_STARS.length) spawnHearts(e.clientX, e.clientY, 14, ["💙", "⭐", "✨", "🌟"]);
                   }}>
                   <circle cx={p.x} cy={p.y} r="12" fill="transparent" />
@@ -1125,7 +1152,7 @@ export function RemasOcean() {
           {/* ── Lanterns ── */}
           <section className="remas-card remas-lantern-card">
             <p className="remas-card__title">أطلقي فانوس بأمنية</p>
-            <p className="remas-card__hint">اكتبي أمنيتك، والفانوس يطير ويبقى في سماك. اضغطيه بعدين وتشوفين أمنيتك.</p>
+            <p className="remas-card__hint">اكتبي أمنيتك، والفانوس يطير ويبقى في سماك. اضغطيه بعدين وتشوفين أمنيتك. (وأنا بعد أشوفها 👀)</p>
             <div className="remas-field">
               <input value={lanternText} onChange={(e) => setLanternText(e.target.value)} maxLength={80}
                 onKeyDown={(e) => { if (e.key === "Enter") releaseLantern(); }} placeholder="أتمنى..." />
@@ -1139,7 +1166,7 @@ export function RemasOcean() {
             <p className="remas-card__title">حطي إصبعك هنا</p>
             <button className={`remas-beat__pad ${beating ? "remas-beat__pad--on" : ""}`}
               style={{ animationDuration: `${60 / bpm}s` }}
-              onPointerDown={() => setBeating(true)} onPointerUp={() => setBeating(false)}
+              onPointerDown={() => { setBeating(true); track("heartbeat"); }} onPointerUp={() => setBeating(false)}
               onPointerLeave={() => setBeating(false)} onPointerCancel={() => setBeating(false)}
               onContextMenu={(e) => e.preventDefault()} aria-label="نبض">
               <svg viewBox="0 0 32 29" aria-hidden><path d="M16 28.5S1 19.6 1 9.3C1 4.7 4.6 1 9 1c3 0 5.6 1.7 7 4.2C17.4 2.7 20 1 23 1c4.4 0 8 3.7 8 8.3C31 19.6 16 28.5 16 28.5z" /></svg>
@@ -1213,7 +1240,7 @@ export function RemasOcean() {
             <div className="remas-openwhen__list">
               {OPEN_WHEN.map((o, i) => (
                 <div key={i} className={`remas-ow ${openWhen === i ? "remas-ow--open" : ""}`}>
-                  <button className="remas-ow__head" onClick={() => setOpenWhen(openWhen === i ? null : i)}>
+                  <button className="remas-ow__head" onClick={() => { if (openWhen !== i) track("openwhen", o.label); setOpenWhen(openWhen === i ? null : i); }}>
                     <span className="remas-ow__emoji">{openWhen === i ? "💌" : "✉️"}</span>
                     <span>افتحيها {o.label}</span>
                     <span className="remas-ow__icon">{o.emoji}</span>
@@ -1288,7 +1315,7 @@ export function RemasOcean() {
           {/* ── Letter ── */}
           <section className="remas-card remas-letter-card">
             {!letterOpen ? (
-              <button className="remas-envelope" onClick={() => setLetterOpen(true)}>💌 <span>افتحي رسالتي</span></button>
+              <button className="remas-envelope" onClick={() => { setLetterOpen(true); track("letter"); }}>💌 <span>افتحي رسالتي</span></button>
             ) : (
               <pre className="remas-letter">{typed}<span className="remas-cursor">▍</span></pre>
             )}
