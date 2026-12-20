@@ -9,7 +9,11 @@ import "./remas.css";
 /* ── Config ─────────────────────────────────────────────────────────── */
 const BIRTH = { day: 26, month: 12, year: 2006 };
 
+const NAMES = ["ريماس", "رموستي", "أم سعود"];
+
 const BOTTLE_MESSAGES = [
+  "رموستي... حتى اسمك الصغير يكبّر قلبي 🤍",
+  "يا أم سعود، انتِ الهدوء اللي كنت أدوّر عليه 🌙",
   "انتِ مكاني المفضل بالدنيا كلها 🌊",
   "كل موجة في هالبحر سبب إني محظوظ فيك",
   "مولودة بآخر السنة عشان تكونين أحلى هدية فيها 🎁",
@@ -38,7 +42,7 @@ const REASONS = [
 ];
 
 const LETTER =
-  "ريماس،\n\n" +
+  "رموستي،\n\n" +
   "سويت لك بحر صغير لأن البحر الحقيقي بعيد. " +
   "كل فقاعة هنا فكرة فيك، وكل موجة تذكرني إني دايم أرجع لك.\n\n" +
   "شكراً لأنك انتِ.\n\n" +
@@ -74,7 +78,7 @@ const COMMANDS = [
 ];
 
 const FORECASTS = [
-  "☀️ مشمس مع احتمال ١٠٠٪ تفكير فيك",
+  "☀️ مشمس مع احتمال 100% تفكير فيك",
   "🌧️ أمطار من الاشتياق، ينصح بأخذ حضن",
   "🌈 صافي بعد زعل بسيط، ريماس سامحت علي",
   "⛅ غيوم خفيفة من الدلع، تتحول لعاصفة حب في المساء",
@@ -83,7 +87,7 @@ const FORECASTS = [
 ];
 
 const OPEN_WHEN = [
-  { emoji: "🥺", label: "لما تشتاقين لي",       text: "سكّري عيونك ثانية... أنا بعد مشتاق، وأكثر. وكلّميني على طول، حتى لو الساعة ٣ الفجر 📞💙" },
+  { emoji: "🥺", label: "لما تشتاقين لي",       text: "سكّري عيونك ثانية... أنا بعد مشتاق، وأكثر. وكلّميني على طول، حتى لو الساعة 3 الفجر 📞💙" },
   { emoji: "😔", label: "لما تكونين زعلانة",    text: "تعالي أحضنك. وإذا الزعل مني، أنا آسف من قبل ما أعرف وش سويت 🥺 انتِ أهم من أي نقاش." },
   { emoji: "🌙", label: "لما ما تقدرين تنامين", text: "شغّلي صوت البحر فوق 🔊 وتخيليني جنبك أقول: تصبحين على خير يا أحلى ريماس. نامي، أنا هنا." },
   { emoji: "🪞", label: "لما تشكّين في نفسك",   text: "انتِ أذكى وأقوى وأحلى بكثير مما تشوفين نفسك. أنا شايفك زين، ومتأكد من كل كلمة 💙" },
@@ -119,11 +123,11 @@ const WHATSAPP = siteConfig.links.whatsapp;
 
 /* one door per day, last 6 days up to the birthday */
 const DOORS = [
-  "باقي ٥ أيام. اليوم بس أبيك تعرفين إني أعدّ الأيام معك.",
-  "باقي ٤: فكّري بشي تبينه من زمان... يمكن يصير 😌",
-  "باقي ٣: انتِ أحلى شي صار في سنتي، ولا شي قريب منك حتى.",
+  "باقي 5 أيام. اليوم بس أبيك تعرفين إني أعدّ الأيام معك.",
+  "باقي 4: فكّري بشي تبينه من زمان... يمكن يصير 😌",
+  "باقي 3: انتِ أحلى شي صار في سنتي، ولا شي قريب منك حتى.",
   "باقي يومين: جهّزي نفسك، العشرين لايقة عليك.",
-  "بكرة يومك. نامي بدري... أو لا، خلينا نسهر لين ١٢ 🌙",
+  "بكرة يومك. نامي بدري... أو لا، خلينا نسهر لين 12 🌙",
   "كل سنة وانتِ طيبة يا ريماس. هذي سنتك، وأنا معك فيها كلها 💙",
 ];
 
@@ -179,10 +183,19 @@ function isBirthdayToday(now: Date) {
   return now.getDate() === BIRTH.day && now.getMonth() === BIRTH.month - 1;
 }
 function pad(n: number) { return String(n).padStart(2, "0"); }
-function load<T>(key: string, fallback: T): T {
-  try { const v = localStorage.getItem(key); return v ? (JSON.parse(v) as T) : fallback; } catch { return fallback; }
+/* saved state lives in the database (see app/api/remas/route.ts) */
+const pending: Record<string, ReturnType<typeof setTimeout>> = {};
+function save(key: string, v: unknown) {
+  clearTimeout(pending[key]);
+  pending[key] = setTimeout(() => {
+    fetch("/api/remas", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ key, value: v }),
+      keepalive: true,
+    }).catch(() => {});
+  }, 400);
 }
-function save(key: string, v: unknown) { try { localStorage.setItem(key, JSON.stringify(v)); } catch {} }
 
 interface Heart { id: number; x: number; y: number; emoji: string; }
 
@@ -212,10 +225,12 @@ export function RemasOcean() {
   const [cmdReply, setCmdReply] = useState<string | null>(null);
   const [cmdBusy, setCmdBusy] = useState(false);
   const [nameTaps, setNameTaps] = useState(0);
+  const [nameIdx, setNameIdx] = useState(0);
   const heartId = useRef(0);
   const [soundOn, setSoundOn] = useState(false);
   const [musicOn, setMusicOn] = useState(false);
   const [volume, setVolume] = useState(15);
+  const volRef = useRef(15);
   const ytHost = useRef<HTMLDivElement>(null);
   const yt = useRef<{ player: YTPlayer | null; ready: boolean; want: boolean }>({ player: null, ready: false, want: false });
   const audioRef = useRef<{ ctx: AudioContext; master: GainNode; stop: () => void } | null>(null);
@@ -250,15 +265,35 @@ export function RemasOcean() {
   const [capsuleDraft, setCapsuleDraft] = useState("");
   const [capsuleOpen, setCapsuleOpen] = useState(false);
 
+  /* her names, slowly rotating */
+  useEffect(() => {
+    const t = setInterval(() => setNameIdx(i => (i + 1) % NAMES.length), 3800);
+    return () => clearInterval(t);
+  }, []);
+
   /* clock + persisted state */
   useEffect(() => {
     setNow(new Date());
-    setStock(load<number[]>("remas.stock", [100]));
-    setUsed(load<string[]>("remas.coupons", []));
-    setLoveCount(load<number>("remas.love", 0));
-    setLanterns(load<Lantern[]>("remas.lanterns", []));
-    setPearls(load<number[]>("remas.pearls", []));
-    setCapsule(load<{ text: string; opens: number } | null>("remas.capsule", null));
+    fetch("/api/remas", { cache: "no-store" })
+      .then(r => r.json())
+      .then(({ state: st }: { state?: Record<string, unknown> }) => {
+        if (!st) return;
+        const arr = <T,>(v: unknown) => (Array.isArray(v) ? (v as T[]) : null);
+        const n = (v: unknown) => (typeof v === "number" ? v : null);
+        const stock = arr<number>(st.stock); if (stock?.length) setStock(stock);
+        const coupons = arr<string>(st.coupons); if (coupons) setUsed(coupons);
+        const love = n(st.love); if (love !== null) setLoveCount(love);
+        const ls = arr<Lantern>(st.lanterns); if (ls) setLanterns(ls);
+        const pr = arr<number>(st.pearls); if (pr) setPearls(pr);
+        if (st.capsule && typeof st.capsule === "object") setCapsule(st.capsule as { text: string; opens: number });
+        const vol = n(st.volume); if (vol !== null) { volRef.current = vol; setVolume(vol); yt.current.player?.setVolume(vol); }
+        const rs = arr<number>(st.reasons); if (rs) setRevealed(new Set(rs));
+        const sr = arr<number>(st.stars); if (sr) setStars(new Set(sr));
+        const wd = arr<number>(st.words); if (wd) setWordsSeen(new Set(wd));
+        if (st.saidYes === true) setSaidYes(true);
+        if (st.scratched === true) setScratched(true);
+      })
+      .catch(() => {});
     if (new URLSearchParams(window.location.search).has("bday")) setForceBday(true);
     const t = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(t);
@@ -437,8 +472,6 @@ export function RemasOcean() {
 
   /* ── background song (YouTube, hidden player) ── */
   useEffect(() => {
-    const v = load<number>("remas.volume", 15);
-    setVolume(v);
     const st = yt.current;
     const w = window as YTWindow;
     const create = () => {
@@ -451,7 +484,7 @@ export function RemasOcean() {
         events: {
           onReady: () => {
             yt.current.ready = true;
-            yt.current.player?.setVolume(v);
+            yt.current.player?.setVolume(volRef.current);
             if (yt.current.want) yt.current.player?.playVideo();
           },
         },
@@ -478,7 +511,8 @@ export function RemasOcean() {
   };
   const changeVolume = (v: number) => {
     setVolume(v);
-    save("remas.volume", v);
+    volRef.current = v;
+    save("volume", v);
     yt.current.player?.setVolume(v);
     if (v > 0 && !musicOn) playMusic(true);
   };
@@ -489,7 +523,7 @@ export function RemasOcean() {
     if (pearls.includes(i)) return;
     const arr = [...pearls, i];
     setPearls(arr);
-    save("remas.pearls", arr);
+    save("pearls", arr);
     playChime(NOTES[arr.length + 2], 0.1);
     spawnHearts(e.clientX, e.clientY, arr.length === PEARLS ? 16 : 5, ["🤍", "✨", "🫧"]);
   };
@@ -505,7 +539,7 @@ export function RemasOcean() {
     const id = Date.now() + slot;
     setPopped(p => [...p, { id, word, lang, x: e.clientX - box.left }]);
     setTimeout(() => setPopped(p => p.filter(x => x.id !== id)), 2200);
-    setWordsSeen(s => new Set(s).add(idx));
+    setWordsSeen(s => { const n = new Set(s).add(idx); save("words", [...n]); return n; });
     setBubbleSeed(b => b.map((v, i) => (i === slot ? v + 100 : v)));
     playChime(undefined, 0.07);
   };
@@ -518,7 +552,7 @@ export function RemasOcean() {
     const opensYear = bd.getFullYear() + 1; /* the birthday after this one (her 21st) */
     const c = { text, opens: new Date(opensYear, BIRTH.month - 1, BIRTH.day).getTime() };
     setCapsule(c);
-    save("remas.capsule", c);
+    save("capsule", c);
     setCapsuleDraft("");
   };
 
@@ -555,6 +589,7 @@ export function RemasOcean() {
       for (let i = 3; i < d.length; i += 64) if (d[i] === 0) clear++;
       if (clear / (d.length / 64) > 0.5) {
         setScratched(true);
+        save("scratched", true);
         spawnHearts(e.clientX, e.clientY, 14, ["🎁", "💙", "✨", "🌊"]);
       }
     }
@@ -565,7 +600,7 @@ export function RemasOcean() {
     const text = lanternText.trim();
     if (!text) return;
     const l: Lantern = { id: Date.now(), text, x: 4 + Math.random() * 70, y: 5 + Math.random() * 38 };
-    setLanterns(ls => { const arr = [...ls, l].slice(-20); save("remas.lanterns", arr); return arr.map(x => x.id === l.id ? { ...x, fresh: true } : x); });
+    setLanterns(ls => { const arr = [...ls, l].slice(-20); save("lanterns", arr); return arr.map(x => x.id === l.id ? { ...x, fresh: true } : x); });
     setLanternText("");
     playChime(NOTES[5], 0.08);
   };
@@ -717,7 +752,7 @@ export function RemasOcean() {
     if (target.closest("button, .remas-card, .remas-letter")) return;
     spawnHearts(e.clientX, e.clientY);
     playChime();
-    setLoveCount(c => { save("remas.love", c + 1); return c + 1; });
+    setLoveCount(c => { save("love", c + 1); return c + 1; });
   };
 
   const openBottle = () => {
@@ -732,7 +767,7 @@ export function RemasOcean() {
     setNoTries(n => n + 1);
     setNoPos({ x: Math.random() * 160 - 80, y: Math.random() * 120 - 60 });
   };
-  const onYes = (e: React.MouseEvent<HTMLButtonElement>) => { setSaidYes(true); spawnHearts(e.clientX, e.clientY, 18); };
+  const onYes = (e: React.MouseEvent<HTMLButtonElement>) => { setSaidYes(true); save("saidYes", true); spawnHearts(e.clientX, e.clientY, 18); };
 
   const makeWish = () => {
     if (wish === 0) { setWish(1); return; }
@@ -744,7 +779,7 @@ export function RemasOcean() {
       const last = s[s.length - 1];
       const next = Math.max(1, Math.round((last + m.delta + (Math.random() * 4 - 2)) * 10) / 10);
       const arr = [...s, next].slice(-30);
-      save("remas.stock", arr);
+      save("stock", arr);
       return arr;
     });
     setNews(m.news);
@@ -756,7 +791,7 @@ export function RemasOcean() {
     if (used.includes(id)) return;
     const arr = [...used, id];
     setUsed(arr);
-    save("remas.coupons", arr);
+    save("coupons", arr);
   };
 
   const runCommand = (c: typeof COMMANDS[number]) => {
@@ -825,12 +860,20 @@ export function RemasOcean() {
       {opened && (
         <div className="remas-player" dir="rtl">
           <button className="remas-player__btn" onClick={() => playMusic(!musicOn)} aria-label={musicOn ? "إيقاف الأغنية" : "تشغيل الأغنية"}>
-            {musicOn ? "❚❚" : "▶"}
+            {musicOn
+              ? <svg viewBox="0 0 16 16" aria-hidden><rect x="4" y="3" width="2.6" height="10" rx="0.8" /><rect x="9.4" y="3" width="2.6" height="10" rx="0.8" /></svg>
+              : <svg viewBox="0 0 16 16" aria-hidden><path d="M5 3.2v9.6a.6.6 0 0 0 .9.5l7.6-4.8a.6.6 0 0 0 0-1L5.9 2.7a.6.6 0 0 0-.9.5z" /></svg>}
           </button>
           <span className={`remas-player__title ${musicOn ? "remas-player__title--on" : ""}`}>{SONG_TITLE}</span>
           <input className="remas-player__vol" type="range" min={0} max={60} value={volume} dir="ltr"
             onChange={(e) => changeVolume(Number(e.target.value))} aria-label="مستوى الصوت" />
-          <button className={`remas-player__btn ${soundOn ? "remas-player__btn--on" : ""}`} onClick={toggleSound} title="صوت الموج" aria-label="صوت الموج">〰</button>
+          <button className={`remas-player__btn ${soundOn ? "remas-player__btn--on" : ""}`} onClick={toggleSound} title="صوت الموج" aria-label="صوت الموج">
+            <svg viewBox="0 0 24 24" aria-hidden className="remas-player__wave">
+              <path d="M2 8c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2" />
+              <path d="M2 13c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2" />
+              <path d="M2 18c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2" />
+            </svg>
+          </button>
         </div>
       )}
 
@@ -860,27 +903,31 @@ export function RemasOcean() {
 
       {!opened && (
         <div className="remas-intro">
-          <button className="remas-shell" onClick={() => { setOpened(true); playMusic(true); }} aria-label="افتحي">
-            <span className="remas-shell__emoji">🐚</span>
-            <span className="remas-shell__hint">اضغطي على الصدفة يا ريماس</span>
-          </button>
+          <div className="remas-welcome">
+            <p className="remas-welcome__to">إلى</p>
+            <p className="remas-welcome__name">ريماس</p>
+            <span className="remas-welcome__rule" aria-hidden />
+            <p className="remas-welcome__line">سويت لكِ بحر صغير</p>
+            <button className="remas-shell remas-welcome__btn" onClick={() => { setOpened(true); playMusic(true); }}>افتحيه</button>
+            <p className="remas-welcome__hint">الأحلى مع الصوت</p>
+          </div>
         </div>
       )}
 
       {opened && (
         <main className="remas-main">
           <header className="remas-hero">
-            <p className="remas-kicker">{stats?.today ? "٢٦ ديسمبر · اليوم يومك" : "بحر صغير... بس لك"}</p>
+            <p className="remas-kicker">{stats?.today ? "كل عام وانتِ بخير" : "إلى"}</p>
             <h1 className="remas-name" onClick={(e) => { e.stopPropagation(); setNameTaps(n => n + 1); }}>
-              <span>ريماس</span>
+              <span key={nameIdx} className="remas-name__word">{NAMES[nameIdx]}</span>
             </h1>
             {nameTaps >= 5 && <p className="remas-secret remas-pop">🤫 لقيتي السر: أنا أحبك أكثر مما تتوقعين، ومما أقدر أكتب</p>}
-            <p className="remas-sub">
-              {stats?.today
-                ? `كل سنة وانتِ أحلى، يا أغلى ${stats.turning} سنة 💙`
-                : "مولودة ٢٦ / ١٢ / ٢٠٠٦ — نجمة الشتاء ✨"}
-            </p>
-            {stats && <p className="remas-forecast">طقس اليوم العاطفي: {stats.forecast}</p>}
+            <div className="remas-names" role="tablist" aria-label="أسماءها">
+              {NAMES.map((n, i) => (
+                <button key={n} className={`remas-names__item ${i === nameIdx ? "remas-names__item--on" : ""}`}
+                  onClick={(e) => { e.stopPropagation(); setNameIdx(i); }}>{n}</button>
+              ))}
+            </div>
           </header>
 
           {stats && (
@@ -890,7 +937,7 @@ export function RemasOcean() {
                 {stats.today ? "عيد ميلادك اليوم" : `باقي على عيد ميلادك الـ${stats.turning}`}
               </p>
               {!stats.today && (
-                <div className="remas-timer" dir="ltr">
+                <div className="remas-timer">
                   <div><b>{stats.d}</b><span>يوم</span></div>
                   <div><b>{pad(stats.hh)}</b><span>ساعة</span></div>
                   <div><b>{pad(stats.mm)}</b><span>دقيقة</span></div>
@@ -923,7 +970,7 @@ export function RemasOcean() {
           {/* ── Cake ── */}
           <section className="remas-card remas-cake">
             <p className="remas-card__title">
-              {stats?.today ? "طفّي الشموع وتمنّي" : "تمرين لليلة ٢٦: طفّي الشموع"}
+              {stats?.today ? "طفّي الشموع وتمنّي" : "تمرين لليلة 26: طفّي الشموع"}
             </p>
             <div className="remas-cake__art" aria-hidden={false}>
               <div className="remas-cake__candles">
@@ -1015,7 +1062,7 @@ export function RemasOcean() {
                 const open = revealed.has(i);
                 return (
                   <button key={i} className={`remas-reason ${open ? "remas-reason--open" : ""}`}
-                    onClick={(e) => { if (open) return; setRevealed(s => new Set(s).add(i)); spawnHearts(e.clientX, e.clientY, 4); }}>
+                    onClick={(e) => { if (open) return; setRevealed(s => { const n = new Set(s).add(i); save("reasons", [...n]); return n; }); spawnHearts(e.clientX, e.clientY, 4); }}>
                     {open ? (<><span className="remas-reason__emoji">{r.emoji}</span><span>{r.text}</span></>) : (<span className="remas-reason__shell">🐚</span>)}
                   </button>
                 );
@@ -1040,7 +1087,7 @@ export function RemasOcean() {
                 <g key={i} className={`remas-stars__star ${stars.has(i) ? "remas-stars__star--on" : ""}`}
                   onClick={(e) => {
                     if (stars.has(i)) return;
-                    setStars(s => new Set(s).add(i));
+                    setStars(s => { const n = new Set(s).add(i); save("stars", [...n]); return n; });
                     playChime(NOTES[i % NOTES.length], 0.1);
                     if (stars.size + 1 === HEART_STARS.length) spawnHearts(e.clientX, e.clientY, 14, ["💙", "⭐", "✨", "🌟"]);
                   }}>
@@ -1280,7 +1327,7 @@ export function RemasOcean() {
 
           <footer className="remas-foot">
             <p className="remas-foot__pearls">{pearls.length < PEARLS ? `فيه ${PEARLS} لؤلؤات مخبّية في الصفحة. لقيتي ${pearls.length}` : "لقيتي كل اللؤلؤ 🤍"}</p>
-            <p>اضغطي بأي مكان في الماي 💙 · واضغطي القمر كمان 🌙 · واضغطي اسمك ٥ مرات 🤫</p>
+            <p>اضغطي بأي مكان في الماي 💙 · واضغطي القمر كمان 🌙 · واضغطي اسمك 5 مرات 🤫</p>
             {loveCount > 0 && <p className="remas-foot__count">انحبيتي {loveCount} {loveCount === 1 ? "مرة" : loveCount === 2 ? "مرتين" : "مرة"} في هالصفحة</p>}
           </footer>
         </main>

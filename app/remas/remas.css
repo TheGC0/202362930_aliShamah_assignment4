@@ -385,3 +385,44 @@
 .remas-petals { position: fixed; inset: 0; z-index: 4; pointer-events: none; overflow: hidden; }
 .remas-petal { position: absolute; top: -30px; width: 12px; height: 16px; border-radius: 80% 0 80% 0; background: linear-gradient(135deg, #f6d6d6, #e9a8b0); opacity: 0.85; animation: remas-petal linear infinite; }
 @keyframes remas-petal { 0% { transform: translate(0, 0) rotate(0); } 50% { transform: translate(40px, 55vh) rotate(200deg); } 100% { transform: translate(-20px, 110vh) rotate(420deg); } }
+
+.remas-player__btn svg { width: 14px; height: 14px; fill: currentColor; }
+.remas-player__btn .remas-player__wave { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+
+.remas-name { min-height: 1.3em; }
+.remas-name .remas-name__word { animation: remas-name-in 0.9s ease-out; }
+@keyframes remas-name-in { from { opacity: 0; filter: blur(6px); transform: translateY(6px); } to { opacity: 1; filter: none; transform: none; } }
+
+/* ── Header (letter-style) ─────────────────────────────────────────── */
+.remas-hero { text-align: center; padding-top: 8px; }
+.remas-kicker { font-size: 15px; letter-spacing: 0; color: var(--muted); margin: 0 0 2px; }
+.remas-name { font-size: clamp(64px, 17vw, 120px); line-height: 1.25; text-shadow: none; }
+.remas-names { display: inline-flex; align-items: center; gap: 0; margin-top: 6px; border-top: 1px solid var(--line); padding-top: 10px; }
+.remas-names__item { background: none; border: 0; cursor: pointer; font-size: 14px; color: var(--muted); padding: 2px 12px; transition: color 0.4s; }
+.remas-names__item + .remas-names__item { border-right: 1px solid var(--line); }
+.remas-names__item--on { color: var(--cream); }
+
+/* ── Welcome ───────────────────────────────────────────────────────── */
+.remas-welcome { display: flex; flex-direction: column; align-items: center; text-align: center; animation: remas-fade-in 1.6s ease-out; }
+.remas-welcome__to { margin: 0; font-size: 15px; color: var(--muted); }
+.remas-welcome__name { margin: 0; font-family: "Thmanyah Serif", serif; font-weight: 700; font-size: clamp(64px, 18vw, 120px); line-height: 1.25; color: var(--cream); }
+.remas-welcome__rule { width: 48px; height: 1px; background: rgba(243, 230, 196, 0.35); margin: 10px 0 14px; }
+.remas-welcome__line { margin: 0 0 26px; font-size: 17px; color: #d9d2bf; }
+.remas-welcome__btn { flex-direction: row; gap: 0; padding: 12px 36px; border: 1px solid rgba(243, 230, 196, 0.45); border-radius: 6px; color: var(--cream); font-size: 16px; background: transparent; transition: background 0.3s; }
+.remas-welcome__btn:hover { background: rgba(243, 230, 196, 0.08); }
+.remas-welcome__hint { margin: 14px 0 0; font-size: 12px; color: var(--muted); }
+
+/* ── Alignment: text right, centrepieces centred ───────────────────── */
+.remas-card { text-align: right; }
+.remas-card__foot, .remas-card__hint { text-align: right; }
+.remas-countdown, .remas-cake, .remas-bottle, .remas-question, .remas-meter, .remas-beat, .remas-letter-card, .remas-stars { text-align: center; }
+.remas-countdown .remas-card__foot, .remas-cake .remas-card__foot, .remas-bottle .remas-card__foot, .remas-question .remas-card__foot,
+.remas-meter .remas-card__foot, .remas-beat .remas-card__foot, .remas-stars .remas-card__foot { text-align: center; }
+.remas-countdown .remas-card__title, .remas-cake .remas-card__title, .remas-bottle .remas-card__title, .remas-question .remas-card__title,
+.remas-meter .remas-card__title, .remas-beat .remas-card__title, .remas-stars .remas-card__title, .remas-letter-card .remas-card__title { text-align: right; }
+.remas-timer { direction: rtl; }
+.remas-remote__out, .remas-news { text-align: right; }
+.remas-coupons__hint { text-align: right; }
+.remas-wishes__page { justify-content: flex-start; text-align: right; }
+.remas-wishes__num { left: 10px; right: auto; }
+.remas-sand__actions, .remas-boat .remas-ghost, .remas-capsule .remas-ghost { justify-content: flex-start; }
