@@ -844,6 +844,15 @@ export function RemasOcean() {
     });
   }, [now]);
 
+  const heroLine = useMemo(() => {
+    if (!now) return null;
+    const h = now.getHours();
+    const greet = h < 5 ? "سهرانة؟" : h < 12 ? "صباح الخير" : "مساء الخير";
+    const time = now.toLocaleTimeString("ar-SA-u-nu-latn", { hour: "numeric", minute: "2-digit" });
+    const tail = h < 5 ? "نامي يا حلوة، وأنا أفكر فيك" : "وأنا أفكر فيك";
+    return `${greet} · ${time} · ${tail}`;
+  }, [now]);
+
   const yesScale = 1 + Math.min(noTries, 6) * 0.18;
 
   return (
@@ -903,31 +912,41 @@ export function RemasOcean() {
 
       {!opened && (
         <div className="remas-intro">
-          <div className="remas-welcome">
-            <p className="remas-welcome__to">إلى</p>
-            <p className="remas-welcome__name">ريماس</p>
-            <span className="remas-welcome__rule" aria-hidden />
-            <p className="remas-welcome__line">سويت لكِ بحر صغير</p>
-            <button className="remas-shell remas-welcome__btn" onClick={() => { setOpened(true); playMusic(true); }}>افتحيه</button>
-            <p className="remas-welcome__hint">الأحلى مع الصوت</p>
-          </div>
+          <button className="remas-shell" onClick={() => { setOpened(true); playMusic(true); }} aria-label="افتحي">
+            <span className="remas-shell__emoji">🐚</span>
+            <span className="remas-shell__hint">اضغطي على الصدفة يا ريماس</span>
+          </button>
         </div>
       )}
 
       {opened && (
         <main className="remas-main">
           <header className="remas-hero">
+            <div className="remas-stamp" aria-hidden>
+              <svg viewBox="0 0 100 100">
+                <defs><path id="remasStampRing" d="M50 50 m-38 0 a38 38 0 1 1 76 0 a38 38 0 1 1 -76 0" /></defs>
+                <circle cx="50" cy="50" r="47" className="remas-stamp__edge" />
+                <circle cx="50" cy="50" r="29" className="remas-stamp__inner" />
+                <text className="remas-stamp__ring"><textPath href="#remasStampRing" textLength="234" lengthAdjust="spacing">REMAS · 26.12.2006 · ALWAYS · </textPath></text>
+              </svg>
+              <span className="remas-stamp__mid">{stats?.turning ?? 20}</span>
+            </div>
             <p className="remas-kicker">{stats?.today ? "كل عام وانتِ بخير" : "إلى"}</p>
             <h1 className="remas-name" onClick={(e) => { e.stopPropagation(); setNameTaps(n => n + 1); }}>
               <span key={nameIdx} className="remas-name__word">{NAMES[nameIdx]}</span>
             </h1>
             {nameTaps >= 5 && <p className="remas-secret remas-pop">🤫 لقيتي السر: أنا أحبك أكثر مما تتوقعين، ومما أقدر أكتب</p>}
+            <svg className="remas-flourish" viewBox="0 0 260 34" aria-hidden>
+              <path d="M8 20 C 48 6, 86 30, 128 18 S 196 6, 226 17" />
+              <path d="M232 14 c-3-5-10-3-9 3 c1 4 9 9 9 9 s8-5 9-9 c1-6-6-8-9-3z" className="remas-flourish__heart" />
+            </svg>
             <div className="remas-names" role="tablist" aria-label="أسماءها">
               {NAMES.map((n, i) => (
                 <button key={n} className={`remas-names__item ${i === nameIdx ? "remas-names__item--on" : ""}`}
                   onClick={(e) => { e.stopPropagation(); setNameIdx(i); }}>{n}</button>
               ))}
             </div>
+            {heroLine && <p className="remas-hero__line">{heroLine}</p>}
           </header>
 
           {stats && (
