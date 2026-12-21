@@ -4,6 +4,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { siteConfig } from "@/data/site";
 
+import type { RemasUpdate } from "@/lib/remas-db";
+
+import { save, shortDate, track } from "./client";
+import { Games, type Scores } from "./Games";
+import { type Answer, DailyQuestion, type Note, Notebook, type Plan, Plans } from "./Keepsakes";
+import { UpdatesBell } from "./UpdatesBell";
 import "./remas.css";
 
 /* ── Config ─────────────────────────────────────────────────────────── */
@@ -183,30 +189,6 @@ function isBirthdayToday(now: Date) {
   return now.getDate() === BIRTH.day && now.getMonth() === BIRTH.month - 1;
 }
 function pad(n: number) { return String(n).padStart(2, "0"); }
-/* activity log (shown on Ali's dashboard) */
-function track(type: string, detail?: string) {
-  fetch("/api/remas/event", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ type, detail }),
-    keepalive: true,
-  }).catch(() => {});
-}
-
-/* saved state lives in the database (see app/api/remas/route.ts) */
-const pending: Record<string, ReturnType<typeof setTimeout>> = {};
-function save(key: string, v: unknown) {
-  clearTimeout(pending[key]);
-  pending[key] = setTimeout(() => {
-    fetch("/api/remas", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ key, value: v }),
-      keepalive: true,
-    }).catch(() => {});
-  }, 400);
-}
-
 interface Heart { id: number; x: number; y: number; emoji: string; }
 
 /* ── Component ──────────────────────────────────────────────────────── */
@@ -275,6 +257,18 @@ export function RemasOcean() {
   const [capsuleDraft, setCapsuleDraft] = useState("");
   const [capsuleOpen, setCapsuleOpen] = useState(false);
 
+  const [ready, setReady] = useState(false); /* saved state loaded: safe to write lists */
+  const [notes, setNotes] = useState<Note[]>([]);
+  const [answers, setAnswers] = useState<Answer[]>([]);
+  const [plans, setPlans] = useState<Plan[]>([]);
+  const [scores, setScores] = useState<Scores>({});
+  const [favs, setFavs] = useState<string[]>([]);
+  const [seenUpdates, setSeenUpdates] = useState<string[]>([]);
+  const [posted, setPosted] = useState<RemasUpdate[]>([]);
+  const [sands, setSands] = useState<{ id: number; image: string }[]>([]);
+  const [sandNote, setSandNote] = useState<string | null>(null);
+  const [sandSaving, setSandSaving] = useState(false);
+
   /* her names, slowly rotating */
   useEffect(() => {
     const t = setInterval(() => setNameIdx(i => (i + 1) % NAMES.length), 3800);
@@ -286,8 +280,9 @@ export function RemasOcean() {
     setNow(new Date());
     fetch("/api/remas", { cache: "no-store" })
       .then(r => r.json())
-      .then(({ state: st }: { state?: Record<string, unknown> }) => {
+      .then(({ state: st, updates }: { state?: Record<string, unknown>; updates?: RemasUpdate[] }) => {
         if (!st) return;
+        if (updates) setPosted(updates);
         const arr = <T,>(v: unknown) => (Array.isArray(v) ? (v as T[]) : null);
         const n = (v: unknown) => (typeof v === "number" ? v : null);
         const stock = arr<number>(st.stock); if (stock?.length) setStock(stock);
@@ -302,12 +297,39 @@ export function RemasOcean() {
         const wd = arr<number>(st.words); if (wd) setWordsSeen(new Set(wd));
         if (st.saidYes === true) setSaidYes(true);
         if (st.scratched === true) setScratched(true);
+        const nt = arr<Note>(st.notes); if (nt) setNotes(nt);
+        const an = arr<Answer>(st.answers); if (an) setAnswers(an);
+        const pl = arr<Plan>(st.plans); if (pl) setPlans(pl);
+        const fv = arr<string>(st.favs); if (fv) setFavs(fv);
+        const su = arr<string>(st.seenUpdates); if (su) setSeenUpdates(su);
+        if (st.games && typeof st.games === "object") setScores(st.games as Scores);
+        setReady(true);
       })
+      .catch(() => {});
+    fetch("/api/remas/sand", { cache: "no-store" })
+      .then(r => r.json())
+      .then((d: { sands?: { id: number; image: string }[] }) => { if (d.sands) setSands(d.sands); })
       .catch(() => {});
     if (new URLSearchParams(window.location.search).has("bday")) setForceBday(true);
     const t = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(t);
   }, []);
+
+  /* how long she stayed, logged whenever she leaves the page */
+  useEffect(() => {
+    if (!opened) return;
+    let since = document.hidden ? 0 : Date.now();
+    const leave = () => {
+      if (!since) return;
+      const sec = Math.round((Date.now() - since) / 1000);
+      since = 0;
+      if (sec >= 5) track("visit", String(sec));
+    };
+    const vis = () => { if (document.hidden) leave(); else since = Date.now(); };
+    document.addEventListener("visibilitychange", vis);
+    window.addEventListener("pagehide", leave);
+    return () => { leave(); document.removeEventListener("visibilitychange", vis); window.removeEventListener("pagehide", leave); };
+  }, [opened]);
 
   /* typewriter letter */
   useEffect(() => {
@@ -480,6 +502,7 @@ export function RemasOcean() {
       setTimeout(() => ctx.close(), 700);
     };
     setSoundOn(true);
+    track("sound");
   };
 
   useEffect(() => () => { audioRef.current?.stop(); micRef.current?.stop(); }, []);
@@ -555,6 +578,7 @@ export function RemasOcean() {
     setPopped(p => [...p, { id, word, lang, x: e.clientX - box.left }]);
     setTimeout(() => setPopped(p => p.filter(x => x.id !== id)), 2200);
     setWordsSeen(s => { const n = new Set(s).add(idx); save("words", [...n]); return n; });
+    if (!wordsSeen.has(idx) && wordsSeen.size + 1 === LOVE_WORDS.length) track("words");
     setBubbleSeed(b => b.map((v, i) => (i === slot ? v + 100 : v)));
     playChime(undefined, 0.07);
   };
@@ -733,6 +757,7 @@ export function RemasOcean() {
     e.currentTarget.setPointerCapture(e.pointerId);
     drawing.current = sandPos(e);
     setWashed(false);
+    setSandNote(null);
   };
   const sandMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (!drawing.current) return;
@@ -744,6 +769,35 @@ export function RemasOcean() {
     drawing.current = p;
   };
   const sandUp = () => { drawing.current = null; };
+  const saveSand = async () => {
+    const c = sandRef.current;
+    if (!c || sandSaving) return;
+    setSandSaving(true);
+    setSandNote(null);
+    const out = document.createElement("canvas");
+    out.width = 640; out.height = Math.round(640 * c.height / c.width);
+    const ctx = out.getContext("2d")!;
+    const g = ctx.createLinearGradient(0, 0, 0, out.height);
+    g.addColorStop(0, "#f1d9a8"); g.addColorStop(1, "#e3c084");
+    ctx.fillStyle = g; ctx.fillRect(0, 0, out.width, out.height);
+    ctx.drawImage(c, 0, 0, out.width, out.height);
+    const image = out.toDataURL("image/jpeg", 0.8);
+    try {
+      const res = await fetch("/api/remas/sand", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ image }) });
+      const d = await res.json() as { ok: boolean; id?: number; error?: string };
+      if (d.ok && d.id) {
+        const id = d.id;
+        setSands(x => [{ id, image }, ...x]);
+        setSandNote("انحفظت في ألبومك 💙");
+        track("sand");
+      } else setSandNote(d.error === "full" ? "امتلى الألبوم. احذفي رسمة عشان تحفظين جديدة." : "ما انحفظت. جرّبي مرة ثانية.");
+    } catch { setSandNote("ما انحفظت. تأكدي من النت وجرّبي مرة ثانية."); }
+    setSandSaving(false);
+  };
+  const deleteSand = async (id: number) => {
+    const res = await fetch(`/api/remas/sand?id=${id}`, { method: "DELETE" }).catch(() => null);
+    if (res?.ok) setSands(x => x.filter(y => y.id !== id));
+  };
   const washSand = () => {
     if (washing) return;
     setWashing(true);
@@ -773,6 +827,14 @@ export function RemasOcean() {
     spawnHearts(e.clientX, e.clientY);
     playChime();
     setLoveCount(c => { save("love", c + 1); return c + 1; });
+  };
+
+  const toggleFav = (msg: string) => {
+    const has = favs.includes(msg);
+    const next = has ? favs.filter(f => f !== msg) : [msg, ...favs];
+    setFavs(next);
+    save("favs", next);
+    if (!has) track("fav", msg);
   };
 
   const openBottle = () => {
@@ -879,6 +941,18 @@ export function RemasOcean() {
     return `${greet} · ${time} · ${tail}`;
   }, [now]);
 
+  const box = [
+    { name: "📔 صفحات دفترك", value: notes.length, to: ".remas-notebook" },
+    { name: "🏖️ رسومك على الرمل", value: sands.length, to: ".remas-sand" },
+    { name: "💭 أجوبتك", value: answers.length, to: ".remas-daily" },
+    { name: "🗺️ خططنا", value: plans.length ? `سوينا ${plans.filter(p => p.done).length} من ${plans.length}` : 0, to: ".remas-plans" },
+    { name: "⭐ رسائلك المفضلة", value: favs.length, to: ".remas-bottle" },
+    { name: "🏮 فوانيسك", value: lanterns.length, to: ".remas-lantern-card" },
+    { name: "🎟️ كوبونات استخدمتيها", value: used.length, to: ".remas-coupons" },
+    { name: "✨ نجوم القلب", value: `${stars.size} من ${HEART_STARS.length}`, to: ".remas-stars" },
+    { name: "🫧 «أحبك» بلغات", value: `${wordsSeen.size} من ${LOVE_WORDS.length}`, to: ".remas-bubbles" },
+    { name: "🎮 أفضل صيد قلوب", value: scores.hearts ?? "—", to: ".remas-games" },
+  ];
   const yesScale = 1 + Math.min(noTries, 6) * 0.18;
 
   return (
@@ -912,6 +986,8 @@ export function RemasOcean() {
         </div>
       )}
 
+      {opened && <UpdatesBell posted={posted} seen={seenUpdates} onSeen={setSeenUpdates} ready={ready} />}
+
       {opened && (
         <div className="remas-lanterns">
           {lanterns.map(l => (
@@ -938,7 +1014,7 @@ export function RemasOcean() {
 
       {!opened && (
         <div className="remas-intro">
-          <button className="remas-shell" onClick={() => { setOpened(true); playMusic(true); track("open"); }} aria-label="افتحي">
+          <button className="remas-shell" onClick={() => { setOpened(true); playMusic(true); track("open", /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) ? "من الجوال" : "من الكمبيوتر"); }} aria-label="افتحي">
             <span className="remas-shell__emoji">🐚</span>
             <span className="remas-shell__hint">اضغطي على الصدفة يا ريماس</span>
           </button>
@@ -1011,6 +1087,8 @@ export function RemasOcean() {
               {door !== null && doors[door]?.open && <p className="remas-doors__text" key={door}>{doors[door].text}</p>}
             </section>
           )}
+
+          <DailyQuestion now={now} answers={answers} onChange={setAnswers} ready={ready} />
 
           {/* ── Cake ── */}
           <section className="remas-card remas-cake">
@@ -1107,7 +1185,7 @@ export function RemasOcean() {
                 const open = revealed.has(i);
                 return (
                   <button key={i} className={`remas-reason ${open ? "remas-reason--open" : ""}`}
-                    onClick={(e) => { if (open) return; setRevealed(s => { const n = new Set(s).add(i); save("reasons", [...n]); return n; }); spawnHearts(e.clientX, e.clientY, 4); }}>
+                    onClick={(e) => { if (open) return; track("reason", r.text); setRevealed(s => { const n = new Set(s).add(i); save("reasons", [...n]); return n; }); spawnHearts(e.clientX, e.clientY, 4); }}>
                     {open ? (<><span className="remas-reason__emoji">{r.emoji}</span><span>{r.text}</span></>) : (<span className="remas-reason__shell">🐚</span>)}
                   </button>
                 );
@@ -1211,6 +1289,10 @@ export function RemasOcean() {
             {used.length === COUPONS.length && <p className="remas-card__foot remas-pop">خلصتي الكوبونات؟ ولا يهمك، كلها تتجدد كل يوم أشوفك فيه 😌</p>}
           </section>
 
+          <Games scores={scores} onChange={setScores} ready={ready} />
+
+          <Plans plans={plans} onChange={setPlans} ready={ready} />
+
           {/* ── Scratch card ── */}
           <section className="remas-card remas-scratch">
             <p className="remas-card__title">بطاقة مفاجأة</p>
@@ -1232,6 +1314,17 @@ export function RemasOcean() {
             <p className="remas-card__title">رسالة في قارورة</p>
             <button className={`remas-bottle__btn ${bottleShaking ? "remas-bottle__btn--shake" : ""}`} onClick={openBottle}>🍾</button>
             <p className="remas-bottle__msg" key={bottleMsg ?? "empty"}>{bottleMsg ?? "اضغطي القارورة وشوفي وش أرسل لك البحر"}</p>
+            {bottleMsg && (
+              <button className="remas-ghost" onClick={() => toggleFav(bottleMsg)} disabled={!ready} aria-pressed={favs.includes(bottleMsg)}>
+                {favs.includes(bottleMsg) ? "★ محفوظة عندك" : "☆ احفظيها"}
+              </button>
+            )}
+            {favs.length > 0 && (
+              <details className="remas-keep__past">
+                <summary>رسائلك المفضلة ({favs.length})</summary>
+                <ul>{favs.map(f => <li key={f}><p>{f}</p><button onClick={() => toggleFav(f)}>إزالة</button></li>)}</ul>
+              </details>
+            )}
           </section>
 
           {/* ── Open when ── */}
@@ -1295,11 +1388,26 @@ export function RemasOcean() {
               {washing && <div className="remas-sand__wave" aria-hidden />}
             </div>
             <div className="remas-sand__actions">
+              <button className="remas-ghost" onClick={saveSand} disabled={washing || sandSaving}>{sandSaving ? "جاري الحفظ..." : "📌 احفظيها"}</button>
               <button className="remas-ghost" onClick={washSand} disabled={washing}>🌊 خلّي الموج يمسحها</button>
               <button className="remas-ghost" onClick={() => { paintSandText(); setWashed(false); }}>✍️ من جديد</button>
             </div>
             {washed && <p className="remas-card__foot remas-pop">الموج يمسح الرمل... بس عمره ما يمسحك من قلبي 💙</p>}
+            {sandNote && <p className="remas-card__foot remas-pop" role="status">{sandNote}</p>}
+            {sands.length > 0 && (
+              <div className="remas-album">
+                {sands.map(d => (
+                  <figure key={d.id}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={d.image} alt={`رسمة ${shortDate(d.id)}`} loading="lazy" />
+                    <figcaption><time>{shortDate(d.id)}</time><button onClick={() => deleteSand(d.id)}>حذف</button></figcaption>
+                  </figure>
+                ))}
+              </div>
+            )}
           </section>
+
+          <Notebook notes={notes} onChange={setNotes} ready={ready} />
 
           {/* ── Paper boat ── */}
           <section className="remas-card remas-boat">
@@ -1362,6 +1470,21 @@ export function RemasOcean() {
               </div>
             )}
           </section>
+
+          {/* ── Everything she saved ── */}
+          {ready && (
+            <section className="remas-card remas-box">
+              <p className="remas-card__title">صندوق ريماس</p>
+              <p className="remas-card__hint">كل شي سويتيه هنا محفوظ لك. اضغطي على أي شي عشان تروحين له.</p>
+              <ul>
+                {box.map(b => (
+                  <li key={b.name}><button onClick={() => document.querySelector(b.to)?.scrollIntoView({ behavior: "smooth", block: "center" })}>
+                    <span>{b.name}</span><b dir="auto">{b.value}</b>
+                  </button></li>
+                ))}
+              </ul>
+            </section>
+          )}
 
           {/* ── Pearl secret ── */}
           {pearls.length === PEARLS && (

@@ -1,12 +1,13 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 
-import { EVENTS_KEY, remasDb, type RemasEvent } from "@/lib/remas-db";
+import { EVENTS_KEY, MESSAGES_KEY, remasDb, type RemasEvent } from "@/lib/remas-db";
+import { notifyAli } from "@/lib/remas-notify";
 
-/* Activity log for /remas: newest first, capped at 1000 entries. */
+/* Activity log for /remas: newest first, capped at 3000 entries. */
 const TYPES = new Set([
   "open", "mood", "coupon", "command", "yes", "lantern", "boat", "candles", "door", "scratch",
   "pearl", "capsule", "heartbeat", "meter", "secret", "letter", "bottle", "openwhen", "stars",
-  "music-off", "music-on", "moon", "sand",
+  "music-off", "music-on", "moon", "sand", "note", "answer", "plan", "plan-done", "fav", "reason", "sound", "updates", "visit", "words", "game",
 ]);
 
 export async function POST(req: Request) {
@@ -19,6 +20,8 @@ export async function POST(req: Request) {
   const detail = typeof body.detail === "string" ? body.detail.slice(0, 600) : undefined;
   const ev: RemasEvent = { t: Date.now(), type, ...(detail ? { detail } : {}) };
   await db.lpush(EVENTS_KEY, JSON.stringify(ev));
-  await db.ltrim(EVENTS_KEY, 0, 999);
+  await db.ltrim(EVENTS_KEY, 0, 2999);
+  if (type === "boat") await db.lpush(MESSAGES_KEY, JSON.stringify(ev));
+  after(() => notifyAli(db, ev));
   return NextResponse.json({ ok: true });
 }

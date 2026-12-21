@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { remasDb, STATE_KEY } from "@/lib/remas-db";
+import { remasDb, STATE_KEY, UPDATES_KEY, type RemasUpdate } from "@/lib/remas-db";
 
 /* Saved state for /remas, kept in one Redis hash. */
 const HASH = STATE_KEY;
@@ -19,16 +19,24 @@ const LIMITS: Record<string, number> = {
   saidYes: 10,
   scratched: 10,
   words: 200,
+  notes: 40_000,
+  answers: 40_000,
+  plans: 10_000,
+  favs: 6_000,
+  seenUpdates: 6_000,
+  games: 200,
 };
-
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   const db = remasDb();
   if (!db) return NextResponse.json({ ok: false, error: "no-db" }, { status: 503 });
-  const state = (await db.hgetall<Record<string, unknown>>(HASH)) ?? {};
-  return NextResponse.json({ ok: true, state }, { headers: { "Cache-Control": "no-store" } });
+  const [state, updates] = await Promise.all([
+    db.hgetall<Record<string, unknown>>(HASH),
+    db.lrange<RemasUpdate>(UPDATES_KEY, 0, 49),
+  ]);
+  return NextResponse.json({ ok: true, state: state ?? {}, updates }, { headers: { "Cache-Control": "no-store" } });
 }
 
 export async function POST(req: Request) {

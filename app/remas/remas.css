@@ -441,3 +441,73 @@
 }
 .remas-stamp svg { direction: ltr; unicode-bidi: isolate; }
 .remas-flourish { margin-top: -2px; }
+
+/* ── Updates bell ──────────────────────────────────────────────────── */
+.remas-bell { position: fixed; z-index: 21; top: 14px; right: 14px; }
+.remas-bell__btn { position: relative; width: 42px; height: 42px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 6px; background: rgba(3, 7, 15, 0.7); color: var(--cream); cursor: pointer; }
+.remas-bell__btn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.remas-bell__dot { position: absolute; top: -6px; left: -6px; min-width: 19px; height: 19px; padding: 0 5px; display: grid; place-items: center; border-radius: 10px; background: #c9453f; color: #fff; font-size: 11px; font-weight: 700; }
+.remas-bell__panel { position: absolute; top: 50px; right: 0; width: min(340px, calc(100vw - 28px)); max-height: min(460px, 70vh); overflow-y: auto; border: 1px solid var(--line); border-radius: 8px; background: #060d1c; text-align: right; animation: remas-fade-in 0.25s ease-out; }
+.remas-bell__panel header { position: sticky; top: 0; display: flex; justify-content: space-between; align-items: center; padding: 14px 16px 10px; background: #060d1c; border-bottom: 1px solid var(--line); }
+.remas-bell__panel header b { font-family: "Thmanyah Serif", serif; font-size: 20px; color: var(--cream); }
+.remas-bell__panel header button { width: 32px; height: 32px; background: none; border: 0; color: var(--muted); font-size: 14px; cursor: pointer; }
+.remas-bell__panel ul { list-style: none; margin: 0; padding: 0; }
+.remas-bell__panel li { padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.remas-bell__panel li:last-child { border-bottom: 0; }
+.remas-bell__new { background: rgba(243, 230, 196, 0.05); }
+.remas-bell__panel li p { margin: 0 0 4px; font-weight: 700; font-size: 15px; color: var(--cream); }
+.remas-bell__panel li em { margin-right: 8px; font-style: normal; font-size: 11px; font-weight: 400; color: #f0a5a1; }
+.remas-bell__panel li span { display: block; font-size: 14px; line-height: 1.7; color: #dbe4f3; white-space: pre-wrap; }
+.remas-bell__panel li time { font-size: 12px; color: var(--muted); }
+
+/* ── Things she saves ──────────────────────────────────────────────── */
+.remas-keep__q { margin: 0 0 14px; font-family: "Thmanyah Serif", serif; font-size: 21px; line-height: 1.7; color: var(--cream); }
+.remas-keep__a { margin: 0; padding-right: 12px; border-right: 2px solid var(--cream); line-height: 1.8; white-space: pre-wrap; overflow-wrap: anywhere; }
+.remas-keep__past { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); text-align: right; }
+.remas-keep__past summary { cursor: pointer; font-size: 14px; color: var(--muted); }
+.remas-keep__past ul, .remas-keep__notes, .remas-keep__plans { list-style: none; margin: 12px 0 0; padding: 0; }
+.remas-keep__past li, .remas-keep__notes li { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.remas-keep__past li:last-child, .remas-keep__notes li:last-child { border-bottom: 0; }
+.remas-keep__past small, .remas-keep__notes time, .remas-album time { font-size: 12px; color: var(--muted); }
+.remas-keep__past p, .remas-keep__notes p { margin: 0 0 4px; font-size: 15px; line-height: 1.8; white-space: pre-wrap; overflow-wrap: anywhere; }
+.remas-keep__notes { max-height: 340px; overflow-y: auto; }
+.remas-keep__notes li div, .remas-album figcaption { display: flex; justify-content: space-between; align-items: center; }
+.remas-keep__notes button, .remas-keep__past button, .remas-album button, .remas-keep__plans button { background: none; border: 0; padding: 6px; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; }
+.remas-keep__notes button:hover, .remas-keep__past button:hover, .remas-album button:hover, .remas-keep__plans button:hover { color: #f0a5a1; }
+.remas-keep__plans { margin: 0 0 14px; }
+.remas-keep__plans li { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--line); }
+.remas-keep__plans label { display: flex; align-items: center; gap: 10px; flex: 1; padding: 10px 0; font-size: 15px; cursor: pointer; overflow-wrap: anywhere; }
+.remas-keep__plans input { width: 18px; height: 18px; flex-shrink: 0; accent-color: #f3e6c4; }
+.remas-keep__done span { color: var(--muted); text-decoration: line-through; }
+.remas-keep__ideas { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; }
+.remas-keep__ideas button { background: none; border: 0; padding: 6px 0; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; }
+.remas-keep__ideas button:hover { color: var(--cream); }
+.remas-album { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+.remas-album figure { margin: 0; min-width: 0; }
+.remas-album img { display: block; width: 100%; border-radius: 4px; }
+.remas-root :is(button, summary, input, textarea):focus-visible { outline: 2px solid var(--cream); outline-offset: 2px; }
+
+/* ── Games ─────────────────────────────────────────────────────────── */
+.remas-games__tabs { display: flex; gap: 18px; margin-bottom: 18px; }
+.remas-games__tabs button { padding: 6px 0; background: none; border: 0; border-bottom: 2px solid transparent; color: var(--muted); font: inherit; font-size: 15px; cursor: pointer; }
+.remas-games__tabs button[aria-pressed="true"] { color: var(--cream); border-color: var(--cream); }
+.remas-game__line { margin: 14px 0 0; font-size: 14px; color: var(--cream); font-variant-numeric: tabular-nums; }
+.remas-memory { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.remas-memory button { aspect-ratio: 1; border: 1px solid var(--line); border-radius: 6px; background: rgba(243, 230, 196, 0.07); font-size: 30px; cursor: pointer; transition: background 0.25s; }
+.remas-memory .is-up { background: rgba(243, 230, 196, 0.2); }
+.remas-memory .is-done { background: transparent; opacity: 0.6; }
+.remas-catch { position: relative; height: 320px; overflow: hidden; border: 1px solid var(--line); border-radius: 6px; background: linear-gradient(180deg, #060d1c, #10203d); touch-action: manipulation; }
+.remas-catch > button { position: absolute; top: -50px; width: 48px; height: 48px; padding: 0; background: none; border: 0; font-size: 30px; line-height: 48px; cursor: pointer; animation: remas-drop linear forwards; user-select: none; -webkit-user-select: none; }
+@keyframes remas-drop { to { transform: translateY(380px); } }
+.remas-catch__start { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.remas-catch__start p { margin: 0; font-family: "Thmanyah Serif", serif; font-size: 26px; color: var(--cream); }
+.remas-xo { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; max-width: 280px; margin: 0 auto; }
+.remas-xo button { aspect-ratio: 1; border: 1px solid var(--line); border-radius: 6px; background: rgba(243, 230, 196, 0.05); font-size: 34px; cursor: pointer; }
+
+/* ── Her box ───────────────────────────────────────────────────────── */
+.remas-box ul { list-style: none; margin: 0; padding: 0; }
+.remas-box li { border-bottom: 1px solid var(--line); }
+.remas-box li:last-child { border-bottom: 0; }
+.remas-box li button { width: 100%; display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; background: none; border: 0; color: #e6ecf5; font: inherit; font-size: 15px; text-align: right; cursor: pointer; }
+.remas-box li button:hover span { color: var(--cream); }
+.remas-box b { color: var(--cream); white-space: nowrap; }

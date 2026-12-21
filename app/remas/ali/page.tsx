@@ -1,8 +1,13 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
-import { EVENTS_KEY, remasDb, STATE_KEY, type RemasEvent } from "@/lib/remas-db";
+import { EVENTS_KEY, MESSAGES_KEY, remasDb, SANDS_KEY, STATE_KEY, UPDATES_KEY, type RemasEvent, type RemasUpdate } from "@/lib/remas-db";
+import { LABELS } from "@/lib/remas-labels";
 
+import type { Scores } from "../Games";
+import type { Answer, Note, Plan } from "../Keepsakes";
+import { UPDATES } from "../updates";
+import { deleteUpdate, postUpdate } from "./actions";
 import { Refresher } from "./Refresher";
 import "./dash.css";
 
@@ -11,31 +16,6 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "لوحة ريماس",
   robots: { index: false, follow: false },
-};
-
-const LABELS: Record<string, { icon: string; text: string }> = {
-  open: { icon: "🐚", text: "فتحت الصفحة" },
-  mood: { icon: "🌡️", text: "اختارت مزاجها" },
-  coupon: { icon: "🎟️", text: "استخدمت كوبون" },
-  command: { icon: "🎮", text: "ضغطت على الريموت" },
-  yes: { icon: "💙", text: "قالت «ايه» تحبك" },
-  lantern: { icon: "🏮", text: "أطلقت فانوس بأمنية" },
-  boat: { icon: "⛵", text: "أرسلت لك قارب" },
-  candles: { icon: "🎂", text: "طفّت الشموع" },
-  door: { icon: "🚪", text: "فتحت باب" },
-  scratch: { icon: "🎁", text: "كشطت بطاقة المفاجأة" },
-  pearl: { icon: "🤍", text: "لقت لؤلؤة" },
-  capsule: { icon: "🔒", text: "قفلت رسالة لنفسها" },
-  heartbeat: { icon: "❤️", text: "حطّت إصبعها على النبض" },
-  meter: { icon: "📊", text: "عبّت عدّاد «كم أحبك» للآخر" },
-  secret: { icon: "🤫", text: "لقت السر (ضغطت اسمها 5 مرات)" },
-  letter: { icon: "💌", text: "فتحت رسالتك" },
-  bottle: { icon: "🍾", text: "فتحت القارورة" },
-  openwhen: { icon: "✉️", text: "فتحت رسالة «افتحيها لما…»" },
-  stars: { icon: "✨", text: "وصّلت نجوم القلب كلها" },
-  "music-off": { icon: "🔇", text: "طفّت الأغنية" },
-  "music-on": { icon: "🎵", text: "شغّلت الأغنية" },
-  moon: { icon: "🌙", text: "تمنّت أمنية على القمر" },
 };
 
 const COUPON_NAMES: Record<string, string> = {
@@ -56,6 +36,15 @@ function ago(t: number, now: number) {
   return `قبل ${Math.round(h / 24)} يوم`;
 }
 
+const dayKey = (t: number) => new Date(t).toLocaleDateString("en-CA", { timeZone: TZ });
+const dayLabel = (t: number) => new Date(t).toLocaleDateString("ar-SA-u-nu-latn-ca-gregory", { timeZone: TZ, day: "numeric", month: "short" });
+
+function duration(sec: number) {
+  if (sec < 60) return `${sec} ث`;
+  const m = Math.round(sec / 60);
+  return m < 60 ? `${m} د` : `${Math.floor(m / 60)} س ${m % 60} د`;
+}
+
 export default async function RemasDashboard({ searchParams }: { searchParams: Promise<{ key?: string }> }) {
   const { key } = await searchParams;
   const secret = process.env.REMAS_ADMIN_KEY;
@@ -64,9 +53,12 @@ export default async function RemasDashboard({ searchParams }: { searchParams: P
   const db = remasDb();
   if (!db) return <div className="dash-root"><p className="dash-empty">قاعدة البيانات مو متصلة.</p></div>;
 
-  const [state, rawEvents] = await Promise.all([
+  const [state, rawEvents, messages, sandMap, posted] = await Promise.all([
     db.hgetall<Record<string, unknown>>(STATE_KEY),
-    db.lrange<RemasEvent | string>(EVENTS_KEY, 0, 999),
+    db.lrange<RemasEvent | string>(EVENTS_KEY, 0, 2999),
+    db.lrange<RemasEvent>(MESSAGES_KEY, 0, -1),
+    db.hgetall<Record<string, string>>(SANDS_KEY),
+    db.lrange<RemasUpdate>(UPDATES_KEY, 0, 49),
   ]);
   const st = state ?? {};
   const events: RemasEvent[] = rawEvents.map(e => (typeof e === "string" ? (JSON.parse(e) as RemasEvent) : e));
@@ -81,18 +73,58 @@ export default async function RemasDashboard({ searchParams }: { searchParams: P
   const opens = events.filter(e => e.type === "open");
   const lastSeen = events[0]?.t;
   const lastMood = events.find(e => e.type === "mood");
-  const boats = events.filter(e => e.type === "boat");
+  /* saved messages, plus any older ones that exist only in the activity log */
+  const boats = [...messages, ...events.filter(e => e.type === "boat" && !messages.some(m => m.t === e.t))].sort((a, b) => b.t - a.t);
+  const sands = Object.entries(sandMap ?? {}).map(([id, image]) => ({ id: Number(id), image })).sort((a, b) => b.id - a.id);
+  const notes = arr<Note>(st.notes);
+  const answers = arr<Answer>(st.answers);
+  const plans = arr<Plan>(st.plans);
+  const games = (st.games && typeof st.games === "object" ? st.games : {}) as Scores;
+  const favs = arr<string>(st.favs);
+  const seen = arr<string>(st.seenUpdates);
+  const unseen = [...posted, ...UPDATES].filter(u => !seen.includes(u.id)).length;
+
+  const visits = events.filter(e => e.type === "visit");
+  const totalSec = visits.reduce((n, e) => n + (Number(e.detail) || 0), 0);
+  const daysVisited = new Set(opens.map(e => dayKey(e.t))).size;
+  const today = dayKey(now);
+  const todaySec = visits.filter(e => dayKey(e.t) === today).reduce((n, e) => n + (Number(e.detail) || 0), 0);
+
+  /* actions per day, last 14 days */
+  const perDay = new Map<string, number>();
+  const perType = new Map<string, number>();
+  for (const e of events) {
+    if (e.type === "visit") continue;
+    perDay.set(dayKey(e.t), (perDay.get(dayKey(e.t)) ?? 0) + 1);
+    if (e.type !== "open") perType.set(e.type, (perType.get(e.type) ?? 0) + 1);
+  }
+  const days = Array.from({ length: 14 }, (_, i) => {
+    const t = now - (13 - i) * 86_400_000;
+    return { t, n: perDay.get(dayKey(t)) ?? 0 };
+  });
+  const maxDay = Math.max(1, ...days.map(d => d.n));
+  const top = [...perType].sort((a, b) => b[1] - a[1]).slice(0, 6);
+  const maxTop = Math.max(1, ...top.map(x => x[1]));
+  const moods = events.filter(e => e.type === "mood").slice(0, 10);
   const online = lastSeen ? now - lastSeen < 5 * 60_000 : false;
 
   const tiles = [
     { label: "آخر ظهور", value: lastSeen ? ago(lastSeen, now) : "ما فتحتها للحين", sub: lastSeen ? fmtTime(lastSeen) : "" },
-    { label: "مرات الفتح", value: String(opens.length), sub: opens[opens.length - 1] ? `أول مرة: ${fmtTime(opens[opens.length - 1].t)}` : "" },
+    { label: "مرات الفتح", value: String(opens.length), sub: opens[0]?.detail ? `آخر مرة ${opens[0].detail}` : opens[opens.length - 1] ? `أول مرة: ${fmtTime(opens[opens.length - 1].t)}` : "" },
+    { label: "وقتها في الصفحة", value: totalSec ? duration(totalSec) : "—", sub: todaySec ? `اليوم: ${duration(todaySec)}` : "" },
+    { label: "أيام زارت فيها", value: String(daysVisited), sub: "" },
     { label: "آخر مزاج", value: lastMood?.detail ?? "—", sub: lastMood ? ago(lastMood.t, now) : "" },
     { label: "سهم علي", value: stock.length ? stock[stock.length - 1].toFixed(1) : "100.0", sub: stock.length > 1 ? `${stock.length - 1} تحديث` : "ما تغيّر" },
     { label: "اللؤلؤ", value: `${arr(st.pearls).length} / 5`, sub: "" },
     { label: "نجوم القلب", value: `${arr(st.stars).length} / 18`, sub: "" },
     { label: "«تحبيني؟»", value: st.saidYes === true ? "ايه 💙" : "ما جاوبت", sub: "" },
     { label: "ضغطات الحب", value: String(typeof st.love === "number" ? st.love : 0), sub: "ضغطات على البحر" },
+    { label: "الصدف", value: `${arr(st.reasons).length}`, sub: "من «ليش أحبك»" },
+    { label: "أفضل صيد قلوب", value: String(games.hearts ?? "—"), sub: "" },
+    { label: "أقل محاولات بالذاكرة", value: String(games.memory ?? "—"), sub: "" },
+    { label: "فوزها عليك", value: String(games.xo ?? 0), sub: "إكس أو" },
+    { label: "رسومها", value: String(sands.length), sub: "على الرمل" },
+    { label: "الجديد", value: unseen ? `${unseen} ما شافته` : "شافت الكل", sub: "" },
   ];
 
   return (
@@ -118,6 +150,69 @@ export default async function RemasDashboard({ searchParams }: { searchParams: P
         </section>
 
         <div className="dash-grid">
+          <section className="dash-card dash-card--two">
+            <h2>نشاطها آخر 14 يوم</h2>
+            <div className="dash-bars">
+              {days.map((d, i) => (
+                <div key={d.t} className="dash-bar" tabIndex={0} aria-label={`${dayLabel(d.t)}: ${d.n}`}>
+                  <span className="dash-bar__tip">{dayLabel(d.t)} · {d.n}</span>
+                  <span className="dash-bar__plot"><i style={{ height: `${(d.n / maxDay) * 100}%` }} /></span>
+                  <small>{i % 3 === 1 ? dayLabel(d.t) : ""}</small>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <section className="dash-card">
+            <h2>أكثر شي تسويه</h2>
+            {top.length === 0 ? <p className="dash-empty">ما فيه نشاط للحين.</p> : (
+              <ul className="dash-top">
+                {top.map(([type, n]) => (
+                  <li key={type}>
+                    <div><span>{LABELS[type]?.text ?? type}</span><b>{n}</b></div>
+                    <i style={{ width: `${(n / maxTop) * 100}%` }} />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <section className="dash-card dash-card--wide">
+            <h2>رسومها على الرمل 🏖️</h2>
+            {sands.length === 0 ? <p className="dash-empty">ما حفظت رسمة للحين.</p> : (
+              <div className="dash-sands">
+                {sands.map(d => (
+                  <figure key={d.id}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={d.image} alt={`رسمة ${fmtTime(d.id)}`} />
+                    <figcaption>{fmtTime(d.id)}</figcaption>
+                  </figure>
+                ))}
+              </div>
+            )}
+          </section>
+
+          <section className="dash-card">
+            <h2>دفترها 📔</h2>
+            {notes.length === 0 ? <p className="dash-empty">ما كتبت شي للحين.</p> : (
+              <ul className="dash-notes">{notes.map(n => <li key={n.id}><p>{n.text}</p><time>{fmtTime(n.id)}</time></li>)}</ul>
+            )}
+          </section>
+
+          <section className="dash-card">
+            <h2>أجوبتها 💭</h2>
+            {answers.length === 0 ? <p className="dash-empty">ما جاوبت على سؤال للحين.</p> : (
+              <ul className="dash-notes">{answers.map(a => <li key={a.day}><time>{a.q}</time><p>{a.a}</p></li>)}</ul>
+            )}
+          </section>
+
+          <section className="dash-card">
+            <h2>أشياء تبون تسوونها 🗺️</h2>
+            {plans.length === 0 ? <p className="dash-empty">القائمة فاضية.</p> : (
+              <ul className="dash-list">{plans.map(p => <li key={p.id}>{p.done ? "✅" : "▫️"} {p.text}</li>)}</ul>
+            )}
+          </section>
+
           <section className="dash-card">
             <h2>قواربها لك ⛵</h2>
             {boats.length === 0 ? <p className="dash-empty">ما أرسلت شي للحين.</p> : (
@@ -145,6 +240,44 @@ export default async function RemasDashboard({ searchParams }: { searchParams: P
             </p>
           </section>
 
+          <section className="dash-card">
+            <h2>مزاجها 🌡️</h2>
+            {moods.length === 0 ? <p className="dash-empty">ما اختارت مزاج للحين.</p> : (
+              <ul className="dash-list">{moods.map((m, i) => <li key={`${m.t}-${i}`}>{m.detail} <small>{fmtTime(m.t)}</small></li>)}</ul>
+            )}
+          </section>
+
+          <section className="dash-card">
+            <h2>رسائل عجبتها ⭐</h2>
+            {favs.length === 0 ? <p className="dash-empty">ما حفظت رسالة للحين.</p> : (
+              <ul className="dash-list">{favs.map(f => <li key={f}>{f}</li>)}</ul>
+            )}
+          </section>
+
+          <section className="dash-card">
+            <h2>أرسل لها جديد 🔔</h2>
+            <form action={postUpdate} className="dash-form">
+              <input type="hidden" name="key" value={secret} />
+              <input name="title" required maxLength={80} placeholder="العنوان" aria-label="العنوان" />
+              <textarea name="text" rows={3} maxLength={500} placeholder="التفاصيل (اختياري)" aria-label="التفاصيل" />
+              <button>انشره في الجرس</button>
+            </form>
+            {posted.length > 0 && (
+              <ul className="dash-list dash-posted">
+                {posted.map(u => (
+                  <li key={u.id}>
+                    <span>{u.title} <small>{seen.includes(u.id) ? "شافته" : "ما شافته"}</small></span>
+                    <form action={deleteUpdate}>
+                      <input type="hidden" name="key" value={secret} />
+                      <input type="hidden" name="id" value={u.id} />
+                      <button>حذف</button>
+                    </form>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
           <section className="dash-card dash-card--wide">
             <h2>كل اللي سوّته</h2>
             {events.length === 0 ? <p className="dash-empty">ما فيه نشاط للحين. أول ما تفتح الصفحة بيطلع هنا.</p> : (
@@ -155,7 +288,7 @@ export default async function RemasDashboard({ searchParams }: { searchParams: P
                     <li key={`${e.t}-${i}`}>
                       <span className="dash-feed__icon">{l.icon}</span>
                       <div>
-                        <p>{l.text}{e.detail && <span className="dash-feed__detail"> — {e.detail}</span>}</p>
+                        <p>{l.text}{e.detail && <span className="dash-feed__detail"> — {e.type === "visit" ? duration(Number(e.detail) || 0) : e.detail}</span>}</p>
                         <time title={fmtTime(e.t)}>{ago(e.t, now)} · {fmtTime(e.t)}</time>
                       </div>
                     </li>
