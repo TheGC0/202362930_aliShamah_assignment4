@@ -30,6 +30,8 @@ export const LABELS: Record<string, { icon: string; text: string }> = {
   fav: { icon: "⭐", text: "حفظت رسالة من القارورة" },
   reason: { icon: "🐚", text: "فتحت صدفة من «ليش أحبك»" },
   words: { icon: "🫧", text: "سمعت «أحبك» بكل اللغات" },
+  reply: { icon: "💌", text: "ردّت على رسالتك" },
+  "ping-seen": { icon: "👀", text: "شافت رسالتك" },
   game: { icon: "🎮", text: "لعبت" },
   sound: { icon: "🌊", text: "شغّلت صوت الموج" },
   updates: { icon: "🔔", text: "شافت الجديد" },

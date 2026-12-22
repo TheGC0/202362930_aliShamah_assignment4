@@ -9,6 +9,7 @@ import type { RemasUpdate } from "@/lib/remas-db";
 import { save, shortDate, track } from "./client";
 import { Games, type Scores } from "./Games";
 import { type Answer, DailyQuestion, type Note, Notebook, type Plan, Plans } from "./Keepsakes";
+import { PingPopup } from "./PingPopup";
 import { UpdatesBell } from "./UpdatesBell";
 import "./remas.css";
 
@@ -179,15 +180,26 @@ const SKY_DUST = Array.from({ length: 26 }, (_, i) => {
 const NOTES = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.51];
 
 /* ── Helpers ────────────────────────────────────────────────────────── */
+/* All birthday maths runs on Riyadh time (UTC+3, no daylight saving), whatever her phone's
+   time zone, so the countdown ends at exactly midnight of the 26th in Riyadh. */
+const DAY = 86_400_000;
+const RIYADH = 3 * 3_600_000;
+function riyadh(ms: number) {
+  const d = new Date(ms + RIYADH);
+  return { y: d.getUTCFullYear(), m: d.getUTCMonth() + 1, d: d.getUTCDate() };
+}
+/* the instant a Riyadh calendar day starts */
+function riyadhMidnight(y: number, m: number, d: number) { return Date.UTC(y, m - 1, d) - RIYADH; }
 function nextBirthday(now: Date) {
-  const y = now.getFullYear();
-  let bd = new Date(y, BIRTH.month - 1, BIRTH.day, 0, 0, 0, 0);
-  if (bd.getTime() < now.getTime() - 86_400_000) bd = new Date(y + 1, BIRTH.month - 1, BIRTH.day);
-  return bd;
+  const { y } = riyadh(now.getTime());
+  const bd = riyadhMidnight(y, BIRTH.month, BIRTH.day);
+  return new Date(now.getTime() >= bd + DAY ? riyadhMidnight(y + 1, BIRTH.month, BIRTH.day) : bd);
 }
 function isBirthdayToday(now: Date) {
-  return now.getDate() === BIRTH.day && now.getMonth() === BIRTH.month - 1;
+  const t = riyadh(now.getTime());
+  return t.m === BIRTH.month && t.d === BIRTH.day;
 }
+const birthYearOf = (bd: Date) => riyadh(bd.getTime()).y;
 function pad(n: number) { return String(n).padStart(2, "0"); }
 interface Heart { id: number; x: number; y: number; emoji: string; }
 
@@ -275,12 +287,25 @@ export function RemasOcean() {
     return () => clearInterval(t);
   }, []);
 
-  /* clock + persisted state */
+  /* clock + persisted state. The clock follows the server, so a wrong phone clock can't open things early or late. */
   useEffect(() => {
-    setNow(new Date());
+    let skew = 0;
+    let tick: ReturnType<typeof setTimeout>;
+    const step = () => {
+      const t = Date.now() + skew;
+      setNow(new Date(t));
+      tick = setTimeout(step, 1000 - (t % 1000) + 5); /* land just after each whole second */
+    };
+    step();
+    const sent = Date.now();
     fetch("/api/remas", { cache: "no-store" })
       .then(r => r.json())
-      .then(({ state: st, updates }: { state?: Record<string, unknown>; updates?: RemasUpdate[] }) => {
+      .then(({ state: st, updates, now: server }: { state?: Record<string, unknown>; updates?: RemasUpdate[]; now?: number }) => {
+        if (typeof server === "number") {
+          const got = Date.now();
+          skew = server + (got - sent) / 2 - got;
+          clearTimeout(tick); step();
+        }
         if (!st) return;
         if (updates) setPosted(updates);
         const arr = <T,>(v: unknown) => (Array.isArray(v) ? (v as T[]) : null);
@@ -311,8 +336,7 @@ export function RemasOcean() {
       .then((d: { sands?: { id: number; image: string }[] }) => { if (d.sands) setSands(d.sands); })
       .catch(() => {});
     if (new URLSearchParams(window.location.search).has("bday")) setForceBday(true);
-    const t = setInterval(() => setNow(new Date()), 1000);
-    return () => clearInterval(t);
+    return () => clearTimeout(tick);
   }, []);
 
   /* how long she stayed, logged whenever she leaves the page */
@@ -588,8 +612,8 @@ export function RemasOcean() {
     const text = capsuleDraft.trim();
     if (!text || !now) return;
     const bd = nextBirthday(now);
-    const opensYear = bd.getFullYear() + 1; /* the birthday after this one (her 21st) */
-    const c = { text, opens: new Date(opensYear, BIRTH.month - 1, BIRTH.day).getTime() };
+    const opensYear = birthYearOf(bd) + 1; /* the birthday after this one (her 21st) */
+    const c = { text, opens: riyadhMidnight(opensYear, BIRTH.month, BIRTH.day) };
     setCapsule(c);
     save("capsule", c);
     setCapsuleDraft("");
@@ -897,13 +921,12 @@ export function RemasOcean() {
     const hh = Math.floor((diff % 86_400_000) / 3_600_000);
     const mm = Math.floor((diff % 3_600_000) / 60_000);
     const ss = Math.floor((diff % 60_000) / 1000);
-    const born = new Date(BIRTH.year, BIRTH.month - 1, BIRTH.day);
-    const daysAlive = Math.floor((now.getTime() - born.getTime()) / 86_400_000);
-    let age = now.getFullYear() - BIRTH.year;
-    const hadBd = now.getMonth() > BIRTH.month - 1 || (now.getMonth() === BIRTH.month - 1 && now.getDate() >= BIRTH.day);
-    if (!hadBd) age--;
-    const turning = bd.getFullYear() - BIRTH.year;
-    const forecast = FORECASTS[(now.getDate() + now.getMonth()) % FORECASTS.length];
+    const daysAlive = Math.floor((now.getTime() - riyadhMidnight(BIRTH.year, BIRTH.month, BIRTH.day)) / DAY);
+    const r = riyadh(now.getTime());
+    let age = r.y - BIRTH.year;
+    if (r.m < BIRTH.month || (r.m === BIRTH.month && r.d < BIRTH.day)) age--;
+    const turning = birthYearOf(bd) - BIRTH.year;
+    const forecast = FORECASTS[(r.d + r.m - 1) % FORECASTS.length];
     return { d, hh, mm, ss, daysAlive, age, turning, today: isBirthdayToday(now) || forceBday, forecast };
   }, [now, forceBday]);
 
@@ -927,8 +950,8 @@ export function RemasOcean() {
     if (!now) return [];
     const bd = nextBirthday(now);
     return DOORS.map((text, i) => {
-      const date = new Date(bd.getFullYear(), BIRTH.month - 1, BIRTH.day - (DOORS.length - 1 - i));
-      return { text, day: date.getDate(), open: now.getTime() >= date.getTime() };
+      const opens = riyadhMidnight(birthYearOf(bd), BIRTH.month, BIRTH.day - (DOORS.length - 1 - i));
+      return { text, day: riyadh(opens).d, open: now.getTime() >= opens };
     });
   }, [now]);
 
@@ -986,6 +1009,7 @@ export function RemasOcean() {
         </div>
       )}
 
+      {opened && <PingPopup />}
       {opened && <UpdatesBell posted={posted} seen={seenUpdates} onSeen={setSeenUpdates} ready={ready} />}
 
       {opened && (
@@ -1068,6 +1092,24 @@ export function RemasOcean() {
               <p className="remas-card__foot">
                 {stats.age} سنة · {stats.daysAlive.toLocaleString("en-US")} يوم وانتِ تخلين الدنيا أحلى 🌍
               </p>
+            </section>
+          )}
+
+          {/* ── Birthday (locked until the day) ── */}
+          {stats && (
+            <section className={`remas-card remas-bday ${stats.today ? "remas-bday--open" : ""}`}>
+              <p className="remas-card__title">عيد ميلادك</p>
+              {stats.today ? (
+                <p className="remas-bday__open remas-pop">كل عام وانتِ بخير يا ريماس 🎂<br /><small>انفتح لك 💙</small></p>
+              ) : (
+                <div className="remas-bday__lock">
+                  <svg viewBox="0 0 24 24" aria-hidden><rect x="5" y="10.5" width="14" height="10" rx="2" /><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3" /><circle cx="12" cy="15.5" r="1.3" /></svg>
+                  <p>مقفول لين 26 ديسمبر</p>
+                  <div className="remas-bday__timer" dir="rtl" aria-label={`باقي ${stats.d} يوم و${stats.hh} ساعة`}>
+                    <span><b>{stats.d}</b>يوم</span><span><b>{pad(stats.hh)}</b>ساعة</span><span><b>{pad(stats.mm)}</b>دقيقة</span><span><b>{pad(stats.ss)}</b>ثانية</span>
+                  </div>
+                </div>
+              )}
             </section>
           )}
 

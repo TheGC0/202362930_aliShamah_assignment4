@@ -36,7 +36,7 @@ export async function GET() {
     db.hgetall<Record<string, unknown>>(HASH),
     db.lrange<RemasUpdate>(UPDATES_KEY, 0, 49),
   ]);
-  return NextResponse.json({ ok: true, state: state ?? {}, updates }, { headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json({ ok: true, state: state ?? {}, updates, now: Date.now() }, { headers: { "Cache-Control": "no-store" } });
 }
 
 export async function POST(req: Request) {

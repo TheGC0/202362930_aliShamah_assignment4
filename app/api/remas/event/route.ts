@@ -7,7 +7,7 @@ import { notifyAli } from "@/lib/remas-notify";
 const TYPES = new Set([
   "open", "mood", "coupon", "command", "yes", "lantern", "boat", "candles", "door", "scratch",
   "pearl", "capsule", "heartbeat", "meter", "secret", "letter", "bottle", "openwhen", "stars",
-  "music-off", "music-on", "moon", "sand", "note", "answer", "plan", "plan-done", "fav", "reason", "sound", "updates", "visit", "words", "game",
+  "music-off", "music-on", "moon", "sand", "note", "answer", "plan", "plan-done", "fav", "reason", "sound", "updates", "visit", "words", "game", "reply",
 ]);
 
 export async function POST(req: Request) {
@@ -21,7 +21,7 @@ export async function POST(req: Request) {
   const ev: RemasEvent = { t: Date.now(), type, ...(detail ? { detail } : {}) };
   await db.lpush(EVENTS_KEY, JSON.stringify(ev));
   await db.ltrim(EVENTS_KEY, 0, 2999);
-  if (type === "boat") await db.lpush(MESSAGES_KEY, JSON.stringify(ev));
+  if (type === "boat" || type === "reply") await db.lpush(MESSAGES_KEY, JSON.stringify(ev));
   after(() => notifyAli(db, ev));
   return NextResponse.json({ ok: true });
 }

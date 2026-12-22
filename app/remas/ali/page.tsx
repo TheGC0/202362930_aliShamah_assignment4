@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
-import { EVENTS_KEY, MESSAGES_KEY, remasDb, SANDS_KEY, STATE_KEY, UPDATES_KEY, type RemasEvent, type RemasUpdate } from "@/lib/remas-db";
+import { EVENTS_KEY, MESSAGES_KEY, PINGS_KEY, remasDb, SANDS_KEY, STATE_KEY, UPDATES_KEY, type RemasEvent, type RemasPing, type RemasUpdate } from "@/lib/remas-db";
 import { LABELS } from "@/lib/remas-labels";
 
 import type { Scores } from "../Games";
 import type { Answer, Note, Plan } from "../Keepsakes";
 import { UPDATES } from "../updates";
-import { deleteUpdate, postUpdate } from "./actions";
+import { deletePing, deleteUpdate, postUpdate, sendPing } from "./actions";
 import { Refresher } from "./Refresher";
 import "./dash.css";
 
@@ -53,12 +53,13 @@ export default async function RemasDashboard({ searchParams }: { searchParams: P
   const db = remasDb();
   if (!db) return <div className="dash-root"><p className="dash-empty">قاعدة البيانات مو متصلة.</p></div>;
 
-  const [state, rawEvents, messages, sandMap, posted] = await Promise.all([
+  const [state, rawEvents, messages, sandMap, posted, pingMap] = await Promise.all([
     db.hgetall<Record<string, unknown>>(STATE_KEY),
     db.lrange<RemasEvent | string>(EVENTS_KEY, 0, 2999),
     db.lrange<RemasEvent>(MESSAGES_KEY, 0, -1),
     db.hgetall<Record<string, string>>(SANDS_KEY),
     db.lrange<RemasUpdate>(UPDATES_KEY, 0, 49),
+    db.hgetall<Record<string, RemasPing>>(PINGS_KEY),
   ]);
   const st = state ?? {};
   const events: RemasEvent[] = rawEvents.map(e => (typeof e === "string" ? (JSON.parse(e) as RemasEvent) : e));
@@ -74,7 +75,9 @@ export default async function RemasDashboard({ searchParams }: { searchParams: P
   const lastSeen = events[0]?.t;
   const lastMood = events.find(e => e.type === "mood");
   /* saved messages, plus any older ones that exist only in the activity log */
-  const boats = [...messages, ...events.filter(e => e.type === "boat" && !messages.some(m => m.t === e.t))].sort((a, b) => b.t - a.t);
+  const boats = [...messages, ...events.filter(e => e.type === "boat" && !messages.some(m => m.t === e.t))].filter(e => e.type === "boat").sort((a, b) => b.t - a.t);
+  const pings = Object.values(pingMap ?? {}).sort((a, b) => b.t - a.t);
+  const replies = messages.filter(m => m.type === "reply");
   const sands = Object.entries(sandMap ?? {}).map(([id, image]) => ({ id: Number(id), image })).sort((a, b) => b.id - a.id);
   const notes = arr<Note>(st.notes);
   const answers = arr<Answer>(st.answers);
@@ -138,6 +141,40 @@ export default async function RemasDashboard({ searchParams }: { searchParams: P
           </div>
           <span className={`dash-live ${online ? "dash-live--on" : ""}`}>{online ? "موجودة الحين" : "مو موجودة"}</span>
         </header>
+
+        <section className="dash-card dash-ping">
+          <div className="dash-ping__head">
+            <h2>رسالة تطلع لها 💌</h2>
+            <span>{online ? "موجودة الحين، بتطلع لها خلال ثواني" : "مو موجودة، بتشوفها أول ما تفتح الصفحة"}</span>
+          </div>
+          <form action={sendPing} className="dash-form">
+            <input type="hidden" name="key" value={secret} />
+            <textarea name="text" required rows={2} maxLength={500} placeholder="اكتب لها..." aria-label="الرسالة" />
+            <button>أرسلها</button>
+          </form>
+          {pings.length > 0 && (
+            <ul className="dash-list dash-posted">
+              {pings.map(p => {
+                const later = pings.find(x => x.t > p.t)?.t ?? Infinity;
+                const reply = replies.filter(r => r.t > p.t && r.t < later).at(-1);
+                return (
+                  <li key={p.id}>
+                    <span>
+                      {p.text}
+                      <small> · {p.seen ? `شافتها ${fmtTime(p.seen)}` : "ما شافتها للحين"}</small>
+                      {reply && <span className="dash-ping__reply">ردّت: {reply.detail}</span>}
+                    </span>
+                    <form action={deletePing}>
+                      <input type="hidden" name="key" value={secret} />
+                      <input type="hidden" name="id" value={p.id} />
+                      <button>حذف</button>
+                    </form>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
 
         <section className="dash-tiles">
           {tiles.map(t => (

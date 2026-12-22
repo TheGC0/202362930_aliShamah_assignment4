@@ -11,6 +11,10 @@ export const SANDS_KEY = `${PREFIX}:sands`;
 /* updates Ali posts from the dashboard, shown behind her bell */
 export const UPDATES_KEY = `${PREFIX}:updates`;
 
+/* live messages from Ali: hash of id -> RemasPing */
+export const PINGS_KEY = `${PREFIX}:pings`;
+
+export interface RemasPing { id: string; t: number; text: string; seen?: number }
 export interface RemasEvent { t: number; type: string; detail?: string }
 export interface RemasUpdate { id: string; t: number; title: string; text: string }
 

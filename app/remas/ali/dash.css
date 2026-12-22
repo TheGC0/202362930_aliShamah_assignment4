@@ -81,3 +81,8 @@
   .dash-tiles { grid-template-columns: repeat(2, 1fr); }
   .dash-card--two { grid-column: 1 / -1; }
 }
+
+.dash-ping { margin-bottom: 22px; border-color: rgba(243, 230, 196, 0.35); }
+.dash-ping__head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.dash-ping__head span { font-size: 13px; color: var(--muted); }
+.dash-ping__reply { display: block; margin-top: 4px; color: var(--cream); }

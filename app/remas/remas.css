@@ -511,3 +511,25 @@
 .remas-box li button { width: 100%; display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; background: none; border: 0; color: #e6ecf5; font: inherit; font-size: 15px; text-align: right; cursor: pointer; }
 .remas-box li button:hover span { color: var(--cream); }
 .remas-box b { color: var(--cream); white-space: nowrap; }
+
+/* ── Live message from Ali ─────────────────────────────────────────── */
+.remas-ping { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 20px; background: rgba(2, 5, 13, 0.72); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); animation: remas-fade-in 0.3s ease-out; }
+.remas-ping__card { width: min(420px, 100%); padding: 26px 22px 20px; border: 1px solid rgba(243, 230, 196, 0.3); border-radius: 8px; background: #071022; text-align: right; animation: remas-ping-in 0.45s cubic-bezier(.2, .9, .3, 1.2); }
+@keyframes remas-ping-in { from { transform: translateY(18px) scale(0.96); opacity: 0; } }
+.remas-ping__from { margin: 0 0 12px; font-size: 13px; color: var(--muted); }
+.remas-ping__text { margin: 0 0 8px; font-family: "Thmanyah Serif", serif; font-size: 24px; line-height: 1.75; color: var(--cream); white-space: pre-wrap; overflow-wrap: anywhere; }
+.remas-ping__card time { display: block; margin-bottom: 18px; font-size: 12px; color: var(--muted); }
+.remas-ping__sent { margin: 0; color: var(--cream); font-size: 14px; }
+.remas-ping__close { display: block; width: 100%; margin-top: 14px; padding: 12px; border: 0; border-radius: 6px; background: var(--cream); color: var(--ink); font: inherit; font-weight: 700; font-size: 15px; cursor: pointer; }
+
+/* ── Birthday (locked) ─────────────────────────────────────────────── */
+.remas-bday__lock { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 12px 0 4px; }
+.remas-bday__lock svg { width: 40px; height: 40px; fill: none; stroke: var(--cream); stroke-width: 1.5; stroke-linecap: round; animation: remas-lock 3.2s ease-in-out infinite; }
+@keyframes remas-lock { 0%, 86%, 100% { transform: rotate(0); } 90% { transform: rotate(-8deg); } 94% { transform: rotate(8deg); } }
+.remas-bday__lock p { margin: 0; font-size: 14px; color: var(--muted); }
+.remas-bday__timer { display: flex; gap: 22px; font-variant-numeric: tabular-nums; }
+.remas-bday__timer span { display: flex; flex-direction: column; align-items: center; font-size: 12px; color: var(--muted); }
+.remas-bday__timer b { font-family: "Thmanyah Serif", serif; font-size: 34px; line-height: 1.3; color: var(--cream); }
+.remas-bday__open { margin: 0; text-align: center; font-family: "Thmanyah Serif", serif; font-size: 26px; line-height: 1.7; color: var(--cream); }
+.remas-bday__open small { font-family: "Thmanyah Sans", sans-serif; font-size: 14px; color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { .remas-bday__lock svg { animation: none; } }

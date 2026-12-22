@@ -2,11 +2,30 @@
 
 import { revalidatePath } from "next/cache";
 
-import { remasDb, UPDATES_KEY, type RemasUpdate } from "@/lib/remas-db";
+import { PINGS_KEY, remasDb, UPDATES_KEY, type RemasPing, type RemasUpdate } from "@/lib/remas-db";
 
 function allowed(form: FormData) {
   const secret = process.env.REMAS_ADMIN_KEY;
   return !!secret && form.get("key") === secret;
+}
+
+/* A message that pops up on her page: now if she is there, otherwise when she next opens it. */
+export async function sendPing(form: FormData) {
+  const db = remasDb();
+  if (!db || !allowed(form)) return;
+  const text = String(form.get("text") ?? "").trim().slice(0, 500);
+  if (!text) return;
+  const t = Date.now();
+  const p: RemasPing = { id: String(t), t, text };
+  await db.hset(PINGS_KEY, { [p.id]: JSON.stringify(p) });
+  revalidatePath("/remas/ali");
+}
+
+export async function deletePing(form: FormData) {
+  const db = remasDb();
+  if (!db || !allowed(form)) return;
+  await db.hdel(PINGS_KEY, String(form.get("id") ?? ""));
+  revalidatePath("/remas/ali");
 }
 
 /* Post an update to the bell on her page. */
