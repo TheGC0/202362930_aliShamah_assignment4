@@ -273,6 +273,7 @@ export function RemasOcean() {
   const [notes, setNotes] = useState<Note[]>([]);
   const [answers, setAnswers] = useState<Answer[]>([]);
   const [plans, setPlans] = useState<Plan[]>([]);
+  const [tab, setTab] = useState<"sea" | "bday">("sea");
   const [scores, setScores] = useState<Scores>({});
   const [favs, setFavs] = useState<string[]>([]);
   const [seenUpdates, setSeenUpdates] = useState<string[]>([]);
@@ -1075,6 +1076,33 @@ export function RemasOcean() {
             {heroLine && <p className="remas-hero__line">{heroLine}</p>}
           </header>
 
+          <nav className="remas-tabs" role="tablist" aria-label="أقسام الصفحة" onClick={(e) => e.stopPropagation()}>
+            <button role="tab" aria-selected={tab === "sea"} onClick={() => setTab("sea")}>البحر</button>
+            <button role="tab" aria-selected={tab === "bday"} onClick={() => { if (tab !== "bday") track("bday-tab"); setTab("bday"); window.scrollTo({ top: 0, behavior: "smooth" }); }}>
+              عيد ميلادك {stats?.today ? "🎂" : "🔒"}
+            </button>
+          </nav>
+
+          {/* ── Birthday tab: locked until 26 Dec, midnight Riyadh ── */}
+          {tab === "bday" && stats && (
+            <section className={`remas-card remas-bday ${stats.today ? "remas-bday--open" : ""}`} role="tabpanel" aria-label="عيد ميلادك">
+              {stats.today ? (
+                <p className="remas-bday__open remas-pop">كل عام وانتِ بخير يا ريماس 🎂<br /><small>انفتح لك 💙</small></p>
+              ) : (
+                <div className="remas-bday__lock">
+                  <svg viewBox="0 0 24 24" aria-hidden><rect x="5" y="10.5" width="14" height="10" rx="2" /><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3" /><circle cx="12" cy="15.5" r="1.3" /></svg>
+                  <p className="remas-bday__title">عيد ميلادك</p>
+                  <p>مقفول لين 26 ديسمبر</p>
+                  <div className="remas-bday__timer" dir="rtl" aria-label={`باقي ${stats.d} يوم و${stats.hh} ساعة و${stats.mm} دقيقة`}>
+                    <span><b>{stats.d}</b>يوم</span><span><b>{pad(stats.hh)}</b>ساعة</span><span><b>{pad(stats.mm)}</b>دقيقة</span><span><b>{pad(stats.ss)}</b>ثانية</span>
+                  </div>
+                </div>
+              )}
+            </section>
+          )}
+
+          <div className="remas-sea" hidden={tab !== "sea"} role="tabpanel" aria-label="البحر">
+
           {stats && (
             <section className="remas-card remas-countdown">
               {pearl(0)}
@@ -1092,24 +1120,6 @@ export function RemasOcean() {
               <p className="remas-card__foot">
                 {stats.age} سنة · {stats.daysAlive.toLocaleString("en-US")} يوم وانتِ تخلين الدنيا أحلى 🌍
               </p>
-            </section>
-          )}
-
-          {/* ── Birthday (locked until the day) ── */}
-          {stats && (
-            <section className={`remas-card remas-bday ${stats.today ? "remas-bday--open" : ""}`}>
-              <p className="remas-card__title">عيد ميلادك</p>
-              {stats.today ? (
-                <p className="remas-bday__open remas-pop">كل عام وانتِ بخير يا ريماس 🎂<br /><small>انفتح لك 💙</small></p>
-              ) : (
-                <div className="remas-bday__lock">
-                  <svg viewBox="0 0 24 24" aria-hidden><rect x="5" y="10.5" width="14" height="10" rx="2" /><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3" /><circle cx="12" cy="15.5" r="1.3" /></svg>
-                  <p>مقفول لين 26 ديسمبر</p>
-                  <div className="remas-bday__timer" dir="rtl" aria-label={`باقي ${stats.d} يوم و${stats.hh} ساعة`}>
-                    <span><b>{stats.d}</b>يوم</span><span><b>{pad(stats.hh)}</b>ساعة</span><span><b>{pad(stats.mm)}</b>دقيقة</span><span><b>{pad(stats.ss)}</b>ثانية</span>
-                  </div>
-                </div>
-              )}
             </section>
           )}
 
@@ -1535,6 +1545,8 @@ export function RemasOcean() {
               <p className="remas-capsule__text">{PEARL_SECRET}</p>
             </section>
           )}
+
+          </div>
 
           <footer className="remas-foot">
             <p className="remas-foot__pearls">{pearls.length < PEARLS ? `فيه ${PEARLS} لؤلؤات مخبّية في الصفحة. لقيتي ${pearls.length}` : "لقيتي كل اللؤلؤ 🤍"}</p>

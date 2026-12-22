@@ -7,7 +7,7 @@ import { notifyAli } from "@/lib/remas-notify";
 const TYPES = new Set([
   "open", "mood", "coupon", "command", "yes", "lantern", "boat", "candles", "door", "scratch",
   "pearl", "capsule", "heartbeat", "meter", "secret", "letter", "bottle", "openwhen", "stars",
-  "music-off", "music-on", "moon", "sand", "note", "answer", "plan", "plan-done", "fav", "reason", "sound", "updates", "visit", "words", "game", "reply",
+  "music-off", "music-on", "moon", "sand", "note", "answer", "plan", "plan-done", "fav", "reason", "sound", "updates", "visit", "words", "game", "reply", "bday-tab",
 ]);
 
 export async function POST(req: Request) {
