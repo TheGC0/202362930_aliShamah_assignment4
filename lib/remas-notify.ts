@@ -9,7 +9,7 @@ import { LABELS } from "./remas-labels";
    Production only, so local testing stays quiet (REMAS_NOTIFY_TEST=1 overrides). */
 
 // What she writes or answers: always sent. Anything else: once per 10 minutes per type.
-const IMPORTANT = new Set(["boat", "lantern", "yes", "coupon", "capsule", "note", "answer", "plan", "sand", "reply", "ping-seen"]);
+const IMPORTANT = new Set(["boat", "lantern", "yes", "coupon", "capsule", "note", "answer", "plan", "sand", "reply", "ping-seen", "song"]);
 // On the dashboard only.
 const SILENT = new Set(["visit", "reason", "sound", "updates"]);
 const QUIET_SECONDS = 600;

@@ -158,10 +158,27 @@ const SCRATCH_PRIZE = { title: "موعد على البحر", sub: "أنا أرت
 const SONG_ID = "2ZgmJmQ8Uxw";
 const SONG_TITLE = "ذكريات لا تموت";
 
-interface YTPlayer { playVideo(): void; pauseVideo(): void; setVolume(v: number): void; destroy(): void; }
+interface YTPlayer {
+  playVideo(): void; pauseVideo(): void; setVolume(v: number): void; destroy(): void;
+  loadVideoById(id: string): void; cueVideoById(id: string): void; seekTo(s: number, allowAhead: boolean): void;
+}
+interface Song { id: string; title: string }
+const DEFAULT_SONG: Song = { id: SONG_ID, title: SONG_TITLE };
+
+/* the 11-character id from any YouTube link (watch, youtu.be, shorts, music, embed) or a bare id */
+function youtubeId(input: string) {
+  const s = input.trim();
+  if (/^[\w-]{11}$/.test(s)) return s;
+  const m = s.match(/(?:[?&]v=|youtu\.be\/|\/shorts\/|\/embed\/|\/live\/)([\w-]{11})/);
+  return m ? m[1] : null;
+}
+/* "Song name | channel stuff" -> "Song name" */
+const cleanTitle = (t: string) => t.split(/\s[|｜]\s/)[0].trim().slice(0, 80);
 interface YTNamespace { Player: new (el: HTMLElement, opts: object) => YTPlayer; }
 type YTWindow = Window & { YT?: YTNamespace; onYouTubeIframeAPIReady?: () => void };
 
+/* 0.15–0.85 across the side sky, well scattered even for lanterns released a moment apart */
+function lanternSpread(id: number) { const v = Math.sin(id * 12.9898) * 43758.5453; return 0.15 + (v - Math.floor(v)) * 0.7; }
 interface Lantern { id: number; text: string; x: number; y: number; fresh?: boolean; }
 
 /* heart-shaped constellation — hand-placed, clockwise from the top dip */
@@ -240,6 +257,8 @@ export function RemasOcean() {
   const audioRef = useRef<{ ctx: AudioContext; master: GainNode; stop: () => void } | null>(null);
   const [candles, setCandles] = useState<boolean[]>(() => Array(CANDLES).fill(true));
   const [listening, setListening] = useState(false);
+  const [micNote, setMicNote] = useState<string | null>(null);
+  const [micLevel, setMicLevel] = useState(0);
   const micRef = useRef<{ stop: () => void } | null>(null);
   const [stars, setStars] = useState<Set<number>>(new Set());
   const [openWhen, setOpenWhen] = useState<number | null>(null);
@@ -273,6 +292,14 @@ export function RemasOcean() {
   const [notes, setNotes] = useState<Note[]>([]);
   const [answers, setAnswers] = useState<Answer[]>([]);
   const [plans, setPlans] = useState<Plan[]>([]);
+  const [songs, setSongs] = useState<Song[]>([]); /* hers, after the default song */
+  const [songIdx, setSongIdx] = useState(0);
+  const songIdxRef = useRef(0);
+  const playlistRef = useRef<Song[]>([DEFAULT_SONG]);
+  const [songsOpen, setSongsOpen] = useState(false);
+  const [songLink, setSongLink] = useState("");
+  const [songNote, setSongNote] = useState<string | null>(null);
+  const [songBusy, setSongBusy] = useState(false);
   const [tab, setTab] = useState<"sea" | "bday">("sea");
   const [scores, setScores] = useState<Scores>({});
   const [favs, setFavs] = useState<string[]>([]);
@@ -328,6 +355,7 @@ export function RemasOcean() {
         const pl = arr<Plan>(st.plans); if (pl) setPlans(pl);
         const fv = arr<string>(st.favs); if (fv) setFavs(fv);
         const su = arr<string>(st.seenUpdates); if (su) setSeenUpdates(su);
+        const sg = arr<Song>(st.songs); if (sg) { setSongs(sg); playlistRef.current = [DEFAULT_SONG, ...sg]; }
         if (st.games && typeof st.games === "object") setScores(st.games as Scores);
         setReady(true);
       })
@@ -542,13 +570,17 @@ export function RemasOcean() {
       ytHost.current.appendChild(el);
       yt.current.player = new w.YT!.Player(el, {
         width: 200, height: 200, videoId: SONG_ID,
-        playerVars: { autoplay: 0, controls: 0, loop: 1, playlist: SONG_ID, playsinline: 1, rel: 0 },
+        playerVars: { autoplay: 0, controls: 0, playsinline: 1, rel: 0 },
         events: {
           onReady: () => {
             yt.current.ready = true;
             yt.current.player?.setVolume(volRef.current);
             if (yt.current.want) yt.current.player?.playVideo();
           },
+          /* a song ended: play the next one (or the same one again if it's the only song) */
+          onStateChange: (e: { data: number }) => { if (e.data === 0) nextSongRef.current(1); },
+          /* this video can't play inside other sites: skip it */
+          onError: () => { setSongNote("هالأغنية ما تشتغل هنا، شغّلت اللي بعدها"); nextSongRef.current(1); },
         },
       });
     };
@@ -564,6 +596,53 @@ export function RemasOcean() {
     }
     return () => { st.player?.destroy(); st.player = null; st.ready = false; };
   }, []);
+
+  const goToSong = (i: number) => {
+    const list = playlistRef.current;
+    const idx = ((i % list.length) + list.length) % list.length;
+    const p = yt.current.player;
+    songIdxRef.current = idx;
+    setSongIdx(idx);
+    if (!p || !yt.current.ready) return;
+    if (list.length === 1 && idx === 0) { p.seekTo(0, true); if (yt.current.want) p.playVideo(); return; }
+    if (yt.current.want) p.loadVideoById(list[idx].id); else p.cueVideoById(list[idx].id);
+  };
+  const nextSongRef = useRef<(step: number) => void>(() => {});
+  useEffect(() => { nextSongRef.current = (step: number) => goToSong(songIdxRef.current + step); });
+
+  const addSong = async () => {
+    const id = youtubeId(songLink);
+    if (!id) { setSongNote("الصقي رابط أغنية من يوتيوب"); return; }
+    if (playlistRef.current.some(x => x.id === id)) { setSongNote("هالأغنية موجودة بالقائمة"); return; }
+    if (songs.length >= 30) { setSongNote("القائمة امتلت. احذفي أغنية عشان تضيفين جديدة"); return; }
+    setSongBusy(true);
+    let title = `أغنية ${songs.length + 2}`;
+    try {
+      const res = await fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(`https://www.youtube.com/watch?v=${id}`)}`);
+      if (res.status === 401 || res.status === 403) { setSongNote("هالأغنية صاحبها ما يسمح تشتغل برا يوتيوب. جرّبي نسخة ثانية منها"); setSongBusy(false); return; }
+      if (!res.ok) { setSongNote("ما لقيت هالأغنية. تأكدي من الرابط"); setSongBusy(false); return; }
+      const d = await res.json() as { title?: string };
+      if (d.title) title = cleanTitle(d.title);
+    } catch { /* offline or blocked: keep the plain name */ }
+    const next = [...songs, { id, title }];
+    setSongs(next);
+    playlistRef.current = [DEFAULT_SONG, ...next];
+    save("songs", next);
+    track("song", title);
+    setSongLink("");
+    setSongNote(`أضفت «${title}» 🎵`);
+    setSongBusy(false);
+  };
+  const removeSong = (id: string) => {
+    const list = playlistRef.current;
+    const playingId = list[songIdxRef.current]?.id;
+    const next = songs.filter(x => x.id !== id);
+    setSongs(next);
+    playlistRef.current = [DEFAULT_SONG, ...next];
+    save("songs", next);
+    if (playingId === id) goToSong(songIdxRef.current); /* the next song slides into this place */
+    else { const k = playlistRef.current.findIndex(x => x.id === playingId); songIdxRef.current = k; setSongIdx(k); }
+  };
 
   const playMusic = (on: boolean) => {
     yt.current.want = on;
@@ -728,31 +807,62 @@ export function RemasOcean() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [allBlown]);
 
+  /* Blow out the candles with the microphone. Written for iPhone and iPad Safari:
+     - the audio context is created and resumed inside the tap, before any await, or iOS keeps it paused;
+     - iOS voice processing is turned off where allowed, since it filters out blowing as noise;
+     - the trigger adapts to the room's noise level instead of using one fixed loudness. */
   const listenForBlow = async () => {
     if (listening) { micRef.current?.stop(); return; }
+    setMicNote(null);
+    if (!navigator.mediaDevices?.getUserMedia) { setMicNote("المايك مو متاح هنا. اضغطي على الشموع بإصبعك 🕯️"); return; }
+    const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    const ctx = new AC();
+    const resumed = ctx.resume().catch(() => {});
+    let stream: MediaStream;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      const ctx = new AC();
-      const an = ctx.createAnalyser(); an.fftSize = 512;
-      ctx.createMediaStreamSource(stream).connect(an);
-      const buf = new Uint8Array(an.fftSize);
-      let raf = 0, lastBlow = 0;
-      const loop = () => {
-        an.getByteTimeDomainData(buf);
-        let sum = 0;
-        for (const v of buf) { const d = (v - 128) / 128; sum += d * d; }
-        const rms = Math.sqrt(sum / buf.length);
-        const t = performance.now();
-        if (rms > 0.18 && t - lastBlow > 280) { lastBlow = t; blowCandle(); }
-        raf = requestAnimationFrame(loop);
-      };
-      loop();
-      micRef.current = { stop: () => { cancelAnimationFrame(raf); stream.getTracks().forEach(tr => tr.stop()); ctx.close(); micRef.current = null; setListening(false); } };
-      setListening(true);
-    } catch {
-      setListening(false);
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    } catch (e) {
+      ctx.close().catch(() => {});
+      const denied = e instanceof DOMException && (e.name === "NotAllowedError" || e.name === "SecurityError");
+      setMicNote(denied
+        ? "المايك مقفول. اسمحي له من إعدادات المتصفح (Safari ← إعدادات الموقع ← الميكروفون)، أو اضغطي على الشموع بإصبعك 🕯️"
+        : "ما اشتغل المايك. اضغطي على الشموع بإصبعك 🕯️");
+      return;
     }
+    await resumed;
+    if (ctx.state !== "running") await ctx.resume().catch(() => {});
+    const an = ctx.createAnalyser();
+    an.fftSize = 1024;
+    ctx.createMediaStreamSource(stream).connect(an);
+    const buf = new Float32Array(an.fftSize);
+    let raf = 0, lastBlow = 0, loud = 0, floor = 0.01, lastLevel = 0;
+    const loop = () => {
+      an.getFloatTimeDomainData(buf);
+      let sum = 0;
+      for (const v of buf) sum += v * v;
+      const rms = Math.sqrt(sum / buf.length);
+      const t = performance.now();
+      const threshold = Math.max(0.045, floor * 4);
+      if (rms > threshold) loud++;
+      else { loud = 0; floor = floor * 0.95 + rms * 0.05; }
+      if (loud >= 3 && t - lastBlow > 350) { lastBlow = t; loud = 0; blowCandle(); }
+      if (t - lastLevel > 90) { lastLevel = t; setMicLevel(Math.min(1, rms / (threshold * 1.6))); }
+      raf = requestAnimationFrame(loop);
+    };
+    loop();
+    micRef.current = {
+      stop: () => {
+        cancelAnimationFrame(raf);
+        stream.getTracks().forEach(tr => tr.stop());
+        ctx.close().catch(() => {});
+        micRef.current = null;
+        setListening(false);
+        setMicLevel(0);
+        /* iOS can pause other audio while the mic is on: bring the song back */
+        if (yt.current.want && yt.current.ready) yt.current.player?.playVideo();
+      },
+    };
+    setListening(true);
   };
 
   /* ── sand writing ── */
@@ -997,7 +1107,10 @@ export function RemasOcean() {
               ? <svg viewBox="0 0 16 16" aria-hidden><rect x="4" y="3" width="2.6" height="10" rx="0.8" /><rect x="9.4" y="3" width="2.6" height="10" rx="0.8" /></svg>
               : <svg viewBox="0 0 16 16" aria-hidden><path d="M5 3.2v9.6a.6.6 0 0 0 .9.5l7.6-4.8a.6.6 0 0 0 0-1L5.9 2.7a.6.6 0 0 0-.9.5z" /></svg>}
           </button>
-          <span className={`remas-player__title ${musicOn ? "remas-player__title--on" : ""}`}>{SONG_TITLE}</span>
+          <button className="remas-player__btn" onClick={() => { goToSong(songIdx + 1); if (!musicOn) playMusic(true); }} aria-label="الأغنية التالية" title="التالية">
+            <svg viewBox="0 0 16 16" aria-hidden><path d="M3.4 3.2v9.6a.6.6 0 0 0 .9.5l6.7-4.8a.6.6 0 0 0 0-1L4.3 2.7a.6.6 0 0 0-.9.5z" /><rect x="12.2" y="3" width="2" height="10" rx="0.7" /></svg>
+          </button>
+          <span dir="auto" className={`remas-player__title ${musicOn ? "remas-player__title--on" : ""}`}>{[DEFAULT_SONG, ...songs][songIdx]?.title ?? SONG_TITLE}</span>
           <input className="remas-player__vol" type="range" min={0} max={60} value={volume} dir="ltr"
             onChange={(e) => changeVolume(Number(e.target.value))} aria-label="مستوى الصوت" />
           <button className={`remas-player__btn ${soundOn ? "remas-player__btn--on" : ""}`} onClick={toggleSound} title="صوت الموج" aria-label="صوت الموج">
@@ -1007,6 +1120,29 @@ export function RemasOcean() {
               <path d="M2 18c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2" />
             </svg>
           </button>
+          <button className={`remas-player__btn ${songsOpen ? "remas-player__btn--on" : ""}`} onClick={() => { setSongsOpen(o => !o); setSongNote(null); }} aria-expanded={songsOpen} aria-label="أغانيك" title="أغانيك">
+            <svg viewBox="0 0 16 16" aria-hidden><rect x="2" y="3" width="8" height="1.6" rx="0.8" /><rect x="2" y="7.2" width="8" height="1.6" rx="0.8" /><rect x="2" y="11.4" width="5" height="1.6" rx="0.8" /><path d="M12.5 7v4.6a1.6 1.6 0 1 1-1-1.5V5.5l3 .9v1.5z" /></svg>
+          </button>
+          {songsOpen && (
+            <section className="remas-songs" aria-label="أغانيك" onClick={(e) => e.stopPropagation()}>
+              <header><b>أغانيك</b><button onClick={() => setSongsOpen(false)} aria-label="إغلاق">✕</button></header>
+              <ol>
+                {[DEFAULT_SONG, ...songs].map((sg, i) => (
+                  <li key={sg.id} className={i === songIdx ? "is-on" : ""}>
+                    <button className="remas-songs__play" onClick={() => { goToSong(i); playMusic(true); }}>
+                      <span aria-hidden>{i === songIdx && musicOn ? "♪" : i + 1}</span><bdi>{sg.title}</bdi>
+                    </button>
+                    {i > 0 && <button className="remas-songs__del" onClick={() => removeSong(sg.id)} aria-label={`حذف ${sg.title}`}>✕</button>}
+                  </li>
+                ))}
+              </ol>
+              <form className="remas-field" onSubmit={(e) => { e.preventDefault(); addSong(); }}>
+                <input value={songLink} onChange={(e) => setSongLink(e.target.value)} placeholder="الصقي رابط أغنية من يوتيوب" aria-label="رابط الأغنية" dir="ltr" inputMode="url" />
+                <button className="remas-ghost" disabled={!songLink.trim() || songBusy || !ready}>{songBusy ? "..." : "أضيفيها"}</button>
+              </form>
+              {songNote && <p className="remas-songs__note" role="status">{songNote}</p>}
+            </section>
+          )}
         </div>
       )}
 
@@ -1016,8 +1152,8 @@ export function RemasOcean() {
       {opened && (
         <div className="remas-lanterns">
           {lanterns.map(l => (
-            <button key={l.id} className={`remas-lantern ${l.fresh ? "remas-lantern--fresh" : ""}`}
-              style={{ left: `${l.x}%`, top: `${l.y}%`, animationDelay: `${(l.id % 7) * -0.9}s` }}
+            <button key={l.id} className={`remas-lantern remas-lantern--${l.x < 39 ? "l" : "r"} ${l.fresh ? "remas-lantern--fresh" : ""}`}
+              style={{ "--x": `${l.x}%`, "--f": lanternSpread(l.id), top: `${l.y}%`, animationDelay: `${(l.id % 7) * -0.9}s` } as React.CSSProperties}
               onClick={(e) => { e.stopPropagation(); showLantern(l.id); }} aria-label="أمنية">
               {lanternShown === l.id && <span className="remas-lantern__wish">{l.text}</span>}
             </button>
@@ -1166,9 +1302,13 @@ export function RemasOcean() {
                 <button className="remas-ghost" onClick={() => setCandles(Array(CANDLES).fill(true))}>ولّعيها مرة ثانية 🕯️</button>
               </div>
             ) : (
-              <button className={`remas-ghost ${listening ? "remas-ghost--live" : ""}`} onClick={listenForBlow}>
-                {listening ? "🎙️ انفخي على الجوال... 🌬️" : "🌬️ انفخي فعلياً (المايك)، أو اضغطي الشموع"}
-              </button>
+              <>
+                <button className={`remas-ghost ${listening ? "remas-ghost--live" : ""}`} onClick={listenForBlow}>
+                  {listening ? "🎙️ انفخي على المايك بقوة... (اضغطي هنا للإيقاف)" : "🌬️ انفخي فعلياً (المايك)، أو اضغطي الشموع"}
+                </button>
+                {listening && <div className="remas-mic" dir="ltr" aria-hidden><i style={{ width: `${Math.round(micLevel * 100)}%` }} /></div>}
+                {micNote && <p className="remas-card__foot remas-pop" role="status">{micNote}</p>}
+              </>
             )}
           </section>
 

@@ -33,6 +33,7 @@ export const LABELS: Record<string, { icon: string; text: string }> = {
   reply: { icon: "💌", text: "ردّت على رسالتك" },
   "ping-seen": { icon: "👀", text: "شافت رسالتك" },
   "bday-tab": { icon: "🔒", text: "فتحت تبويب عيد ميلادها" },
+  song: { icon: "🎵", text: "أضافت أغنية" },
   game: { icon: "🎮", text: "لعبت" },
   sound: { icon: "🌊", text: "شغّلت صوت الموج" },
   updates: { icon: "🔔", text: "شافت الجديد" },

@@ -278,6 +278,13 @@ export default async function RemasDashboard({ searchParams }: { searchParams: P
           </section>
 
           <section className="dash-card">
+            <h2>أغانيها 🎵</h2>
+            {arr<{ id: string; title: string }>(st.songs).length === 0 ? <p className="dash-empty">ما أضافت أغاني للحين.</p> : (
+              <ul className="dash-list">{arr<{ id: string; title: string }>(st.songs).map(sg => <li key={sg.id}><a href={`https://www.youtube.com/watch?v=${sg.id}`} target="_blank" rel="noreferrer">{sg.title}</a></li>)}</ul>
+            )}
+          </section>
+
+          <section className="dash-card">
             <h2>مزاجها 🌡️</h2>
             {moods.length === 0 ? <p className="dash-empty">ما اختارت مزاج للحين.</p> : (
               <ul className="dash-list">{moods.map((m, i) => <li key={`${m.t}-${i}`}>{m.detail} <small>{fmtTime(m.t)}</small></li>)}</ul>

@@ -546,3 +546,43 @@
 .remas-bday__title { font-family: "Thmanyah Serif", serif; font-size: 30px !important; color: var(--cream) !important; }
 .remas-bday__timer { gap: clamp(14px, 5vw, 30px); margin-top: 6px; }
 .remas-bday__timer b { font-size: clamp(34px, 9vw, 48px); }
+
+/* ── Cake on touch screens ─────────────────────────────────────────── */
+/* the candles are 10px wide: give each a finger-sized tap area */
+.remas-candle::after { content: ""; position: absolute; inset: -34px -10px -6px; }
+.remas-cake__candles { touch-action: manipulation; }
+.remas-mic { width: min(220px, 70%); height: 4px; margin: 10px auto 0; border-radius: 2px; background: rgba(243, 230, 196, 0.15); overflow: hidden; }
+.remas-mic i { display: block; height: 100%; background: var(--cream); transition: width 0.09s linear; }
+
+/* ── Her songs ─────────────────────────────────────────────────────── */
+.remas-songs { position: absolute; top: calc(100% + 8px); left: 0; width: min(340px, calc(100vw - 28px)); max-height: min(440px, 70vh); overflow-y: auto; border: 1px solid var(--line); border-radius: 8px; background: #060d1c; text-align: right; animation: remas-fade-in 0.25s ease-out; }
+.remas-songs header { position: sticky; top: 0; display: flex; justify-content: space-between; align-items: center; padding: 12px 14px 8px; background: #060d1c; border-bottom: 1px solid var(--line); }
+.remas-songs header b { font-family: "Thmanyah Serif", serif; font-size: 19px; }
+.remas-songs header button, .remas-songs__del { width: 32px; height: 32px; flex-shrink: 0; background: none; border: 0; color: var(--muted); font-size: 13px; cursor: pointer; }
+.remas-songs__del:hover { color: #f0a5a1; }
+.remas-songs ol { list-style: none; margin: 0; padding: 4px 0; }
+.remas-songs li { display: flex; align-items: center; padding: 0 6px 0 14px; }
+.remas-songs__play { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 10px 0; background: none; border: 0; color: #dbe4f3; font: inherit; font-size: 14px; text-align: right; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.remas-songs__play span { width: 18px; flex-shrink: 0; color: var(--muted); font-size: 12px; text-align: center; }
+.remas-songs li.is-on .remas-songs__play { color: var(--cream); font-weight: 700; }
+.remas-songs li.is-on .remas-songs__play span { color: var(--cream); }
+.remas-songs form { padding: 10px 14px 12px; border-top: 1px solid var(--line); }
+.remas-songs form input { font-size: 14px; text-align: right; }
+.remas-songs form input:placeholder-shown { direction: rtl; }
+.remas-songs__note { margin: 0; padding: 0 14px 12px; font-size: 13px; color: var(--muted); }
+.remas-player__title { max-width: 140px; overflow: hidden; text-overflow: ellipsis; }
+
+/* ── Lanterns always clickable ─────────────────────────────────────── */
+/* above the content column, so the cards never cover them */
+.remas-lanterns { z-index: 7; }
+/* phones: no free sky beside the cards, so they float over them */
+.remas-lantern { left: var(--x); }
+/* wider screens: keep them in the open sky either side of the 560px column */
+@media (min-width: 700px) {
+  .remas-lantern--l { left: calc((100vw - 560px) / 2 * var(--f)); }
+  .remas-lantern--r { left: calc(100vw - (100vw - 560px) / 2 * var(--f) - 14px); }
+}
+.remas-lantern--r .remas-lantern__wish { left: auto; right: -6px; transform: none; }
+.remas-lantern--l .remas-lantern__wish { left: -6px; transform: none; }
+.remas-lantern::after { content: ""; position: absolute; inset: -6px; }
+.remas-songs__play bdi { overflow: hidden; text-overflow: ellipsis; }
