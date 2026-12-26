@@ -1,0 +1,128 @@
+/* ── Birthday tab ──────────────────────────────────────────────────── */
+.remas-b { display: contents; --rose: #e8a7a5; }
+.remas-b > section { scroll-margin-top: 70px; }
+.remas-b-confetti { position: fixed; inset: 0; z-index: 45; pointer-events: none; }
+.remas-b-main { display: inline-block; margin-top: 14px; padding: 12px 22px; border: 0; border-radius: 6px; background: var(--cream); color: var(--ink); font: inherit; font-weight: 700; font-size: 15px; cursor: pointer; }
+.remas-b-main:disabled { opacity: 0.5; cursor: default; }
+.remas-b-link { padding: 8px 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.remas-b-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 10px; }
+.remas-b-line { margin: 12px 0 0; font-size: 16px; line-height: 1.7; color: var(--cream); }
+.remas-b-line + .remas-input { margin-top: 10px; }
+.remas-b-chip { display: inline-flex; align-items: center; gap: 7px; min-height: 42px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: #dbe4f3; font: inherit; font-size: 14px; cursor: pointer; }
+.remas-b-chip i { width: 16px; height: 16px; border-radius: 50%; }
+.remas-b-chip[aria-pressed="true"] { border-color: var(--cream); background: rgba(243, 230, 196, 0.13); color: var(--cream); }
+.remas-b-picks { display: grid; gap: 8px; margin-bottom: 8px; }
+.remas-b-picks > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+
+/* gift */
+.remas-card.remas-b-gift { min-height: 380px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.remas-b-gift__btn { width: min(230px, 64vw); padding: 0; border: 0; background: none; cursor: pointer; }
+.remas-b-gift__btn svg { width: 100%; overflow: visible; }
+.remas-b-gift__btn .is-shaking { animation: remas-b-shake 0.5s ease-in-out; }
+@keyframes remas-b-shake { 20%, 60% { transform: rotate(-6deg); } 40%, 80% { transform: rotate(6deg); } }
+.remas-b-gift__lid { transition: transform 0.9s cubic-bezier(.2, .8, .3, 1), opacity 0.9s; transform-origin: 100px 74px; }
+.is-open .remas-b-gift__lid { animation: remas-b-lid 1s cubic-bezier(.2, .8, .3, 1) forwards; }
+@keyframes remas-b-lid { to { transform: translateY(-120px) rotate(24deg); opacity: 0; } }
+.remas-b-gift__title { margin: 14px 0 0; font-family: "Thmanyah Serif", serif; font-size: 30px; color: var(--cream); }
+.remas-b-gift__hint { margin: 4px 0 0; color: var(--muted); font-size: 15px; }
+
+/* opening */
+.remas-card.remas-b-hero { text-align: center; }
+.remas-b-hero .remas-card__foot, .remas-b-cake .remas-card__foot { text-align: center; }
+.remas-b-hero__num { margin: 0; font-family: "Thmanyah Serif", serif; font-weight: 900; font-size: clamp(130px, 38vw, 200px); line-height: 1.05; color: var(--rose); }
+.remas-b-hero h2 { margin: 0; font-family: "Thmanyah Serif", serif; font-size: clamp(26px, 7vw, 34px); line-height: 1.5; color: var(--cream); }
+.remas-b-hero__from { margin: 2px 0 0; font-family: "Thmanyah Serif", serif; font-size: 22px; color: var(--rose); }
+.remas-b-hero__secs { margin: 8px 0 0; font-size: 14px; line-height: 1.8; color: var(--muted); }
+.remas-b-hero__secs b { color: var(--cream); font-variant-numeric: tabular-nums; }
+.remas-b-steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
+.remas-b-steps button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 2px; border: 0; border-radius: 6px; background: none; color: #dbe4f3; font: inherit; font-size: 12px; cursor: pointer; }
+.remas-b-steps button:hover { background: rgba(243, 230, 196, 0.08); }
+.remas-b-steps span { height: 30px; font-size: 22px; line-height: 30px; }
+.remas-b-steps .is-done { color: var(--muted); }
+.remas-b-steps .is-done span { color: var(--rose); font-weight: 700; }
+
+/* cake */
+.remas-card.remas-b-cake { text-align: center; }
+.remas-b-cake__art { display: block; width: 100%; max-width: 400px; margin: 0 auto; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.remas-b-cake__art.is-lit { cursor: pointer; filter: drop-shadow(0 -8px 34px rgba(255, 178, 62, 0.3)); }
+.remas-b-cake__name { font-family: "Thmanyah Serif", serif; font-weight: 900; font-size: 24px; }
+.remas-b-flame { transform-box: fill-box; transform-origin: 50% 100%; animation: remas-b-flicker 0.5s ease-in-out infinite alternate; }
+@keyframes remas-b-flicker { from { transform: scale(0.92, 0.9) skewX(-4deg); } to { transform: scale(1.04, 1.1) skewX(4deg); } }
+.remas-b-smoke { fill: rgba(220, 230, 255, 0.55); animation: remas-b-smoke 1.4s ease-out forwards; }
+@keyframes remas-b-smoke { to { transform: translateY(-34px) scale(2.4); opacity: 0; } }
+
+/* sky */
+.remas-b-sky { display: block; width: 100%; height: 320px; border: 1px solid var(--line); border-radius: 6px; background: linear-gradient(180deg, #02040b, #0c1830 80%, #1a2845); cursor: crosshair; touch-action: pan-y; }
+
+/* balloons */
+.remas-b-balloons { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px 4px; }
+.remas-b-balloon { position: relative; height: 84px; padding: 0; border: 0; background: none; cursor: pointer; animation: remas-b-bob 4s ease-in-out infinite; }
+.remas-b-balloon svg { height: 84px; max-width: 100%; }
+.remas-b-balloon b { position: absolute; top: 18px; left: 0; right: 0; font-size: 14px; color: #16233f; }
+@keyframes remas-b-bob { 50% { transform: translateY(-6px); } }
+.remas-b-word { height: 84px; display: grid; place-items: center; text-align: center; font-family: "Thmanyah Serif", serif; font-size: clamp(14px, 4.2vw, 19px); line-height: 1.3; color: var(--cream); animation: remas-pop 0.4s ease-out; }
+
+/* moons */
+.remas-card.remas-b-moon { text-align: center; }
+.remas-b-moon__disc { width: 190px; filter: drop-shadow(0 0 24px rgba(243, 230, 196, 0.22)); }
+.remas-b-moon__when { margin: 4px 0 0; font-size: 13px; line-height: 1.8; color: var(--muted); }
+.remas-b-moon__when b { display: block; font-family: "Thmanyah Serif", serif; font-size: 26px; line-height: 1.5; color: var(--cream); }
+.remas-b-moon__line { min-height: 3.6em; margin: 10px 0 4px; font-size: 17px; line-height: 1.8; color: #e6ecf5; }
+.remas-b-moon input { width: 100%; height: 36px; accent-color: #f3e6c4; }
+.remas-b-moon__ends { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+
+/* the sky she was born under */
+.remas-card.remas-b-born { text-align: center; }
+.remas-b-born .remas-card__foot { text-align: center; }
+.remas-b-born svg { display: block; width: 100%; max-width: 440px; margin: 0 auto; clip-path: circle(47.2%); }
+.remas-b-born__zoom { transition: transform 2.2s cubic-bezier(.4, 0, .2, 1); }
+.remas-b-born__zoom.is-found { transform: translateY(-68px) scale(2.6); }
+.remas-b-born__star { cursor: pointer; outline: none; }
+.remas-b-born__star:focus-visible circle:first-child { stroke: var(--cream); stroke-width: 0.6; }
+.remas-b-born__name { font-family: "Thmanyah Serif", serif; font-size: 10px; fill: #ffe3a1; paint-order: stroke; stroke: #0a1633; stroke-width: 3px; pointer-events: none; }
+.remas-b-born__dir { font-size: 7px; fill: rgba(243, 230, 196, 0.6); }
+.remas-b-born__ring { transform-box: fill-box; transform-origin: center; animation: remas-b-ring 2.2s ease-out infinite; }
+@keyframes remas-b-ring { from { transform: scale(0.4); opacity: 1; } to { transform: scale(1.8); opacity: 0; } }
+.remas-b-born__big { margin: 16px 0 0; font-family: "Thmanyah Serif", serif; font-size: 27px; color: var(--rose); }
+
+/* quiz */
+.remas-b-q { margin: 0 0 14px; font-family: "Thmanyah Serif", serif; font-size: 22px; line-height: 1.6; color: var(--cream); }
+.remas-b-q small { display: block; font-family: "Thmanyah Sans", sans-serif; font-size: 12px; color: var(--muted); }
+.remas-b-options { display: grid; gap: 8px; }
+.remas-b-options button { padding: 13px 14px; border: 1px solid var(--line); border-radius: 6px; background: none; color: #e6ecf5; font: inherit; font-size: 15px; text-align: right; cursor: pointer; }
+.remas-b-options button:hover:not(:disabled) { background: rgba(243, 230, 196, 0.08); }
+.remas-b-options button:disabled { opacity: 0.6; cursor: default; }
+.remas-b-options .is-gone { text-decoration: line-through; border-style: dashed; }
+.remas-b-reply { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; }
+.remas-b-reply p { margin: 0; font-size: 16px; line-height: 1.7; color: var(--cream); }
+.remas-b-reply .remas-b-main { margin: 0; flex-shrink: 0; }
+.remas-b-grade { text-align: center; }
+.remas-b-grade b { font-family: "Thmanyah Serif", serif; font-size: 72px; line-height: 1.2; color: var(--rose); }
+.remas-b-grade p { margin: 4px 0; color: var(--cream); }
+
+/* her night */
+.remas-b-ask { margin-bottom: 14px; }
+.remas-b-ask p { margin: 0 0 8px; font-size: 16px; font-weight: 700; color: var(--cream); }
+.remas-b-ask div { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.remas-b-ticket { padding: 20px; border-radius: 6px; background: var(--cream); color: var(--ink); -webkit-mask: radial-gradient(circle 11px at 0 50%, #0000 98%, #000) left / 51% 100% no-repeat, radial-gradient(circle 11px at 100% 50%, #0000 98%, #000) right / 51% 100% no-repeat; mask: radial-gradient(circle 11px at 0 50%, #0000 98%, #000) left / 51% 100% no-repeat, radial-gradient(circle 11px at 100% 50%, #0000 98%, #000) right / 51% 100% no-repeat; }
+.remas-b-ticket p { margin: 0; font-family: "Thmanyah Serif", serif; font-size: 20px; line-height: 1.6; }
+.remas-b-ticket dl { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin: 14px 0; padding: 14px 0; border-block: 1px dashed rgba(10, 23, 48, 0.35); }
+.remas-b-ticket dt { font-size: 12px; opacity: 0.7; }
+.remas-b-ticket dd { margin: 0; font-weight: 700; font-size: 15px; }
+.remas-b-ticket small { font-size: 13px; }
+
+/* keepsake card */
+.remas-b-card { width: min(300px, 82%); aspect-ratio: 4 / 5; margin: 0 auto 14px; border-radius: 6px; overflow: hidden; background: #10203d; }
+.remas-b-card img { display: block; width: 100%; height: 100%; }
+
+/* letter */
+.remas-b-envelope { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 10px 0; border: 0; background: none; color: var(--cream); font: inherit; font-size: 16px; cursor: pointer; }
+.remas-b-envelope svg { width: min(260px, 78%); transition: transform 0.25s; }
+.remas-b-envelope:hover svg { transform: translateY(-4px); }
+.remas-b-paper p { margin: 0 0 16px; font-family: "Thmanyah Serif", serif; font-size: 20px; line-height: 1.95; color: var(--cream); animation: remas-fade-in 1s ease-out both; }
+.remas-b-paper p:last-child { margin: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .remas-b-balloon, .remas-b-flame, .remas-b-gift__btn .is-shaking, .remas-b-paper p, .remas-b-born__ring { animation: none; }
+  .remas-b-born__zoom { transition: none; }
+}

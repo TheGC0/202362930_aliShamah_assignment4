@@ -26,6 +26,7 @@ const LIMITS: Record<string, number> = {
   seenUpdates: 6_000,
   games: 200,
   songs: 6_000,
+  bday: 2_000,
 };
 
 export const dynamic = "force-dynamic";

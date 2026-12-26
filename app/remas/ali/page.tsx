@@ -77,6 +77,7 @@ export default async function RemasDashboard({ searchParams }: { searchParams: P
   /* saved messages, plus any older ones that exist only in the activity log */
   const boats = [...messages, ...events.filter(e => e.type === "boat" && !messages.some(m => m.t === e.t))].filter(e => e.type === "boat").sort((a, b) => b.t - a.t);
   const pings = Object.values(pingMap ?? {}).sort((a, b) => b.t - a.t);
+  const bdayMsgs = messages.filter(m => m.type === "bday-wish" || m.type === "bday-night");
   const replies = messages.filter(m => m.type === "reply");
   const sands = Object.entries(sandMap ?? {}).map(([id, image]) => ({ id: Number(id), image })).sort((a, b) => b.id - a.id);
   const notes = arr<Note>(st.notes);
@@ -254,6 +255,13 @@ export default async function RemasDashboard({ searchParams }: { searchParams: P
             <h2>قواربها لك ⛵</h2>
             {boats.length === 0 ? <p className="dash-empty">ما أرسلت شي للحين.</p> : (
               <ul className="dash-notes">{boats.map(b => <li key={b.t}><p>{b.detail}</p><time>{fmtTime(b.t)}</time></li>)}</ul>
+            )}
+          </section>
+
+          <section className="dash-card">
+            <h2>عيد ميلادها 🎂</h2>
+            {bdayMsgs.length === 0 ? <p className="dash-empty">ما أرسلت أمنية ولا رتّبت ليلتها للحين.</p> : (
+              <ul className="dash-notes">{bdayMsgs.map(b => <li key={b.t}><p>{b.type === "bday-wish" ? "🌠 أمنيتها" : "🎟️ ليلتها"}: {b.detail}</p><time>{fmtTime(b.t)}</time></li>)}</ul>
             )}
           </section>
 

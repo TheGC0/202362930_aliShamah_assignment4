@@ -6,6 +6,8 @@ import { siteConfig } from "@/data/site";
 
 import type { RemasUpdate } from "@/lib/remas-db";
 
+import { type BdaySave, Birthday } from "./Birthday";
+import { startBlow } from "./blow";
 import { save, shortDate, track } from "./client";
 import { Games, type Scores } from "./Games";
 import { type Answer, DailyQuestion, type Note, Notebook, type Plan, Plans } from "./Keepsakes";
@@ -200,6 +202,7 @@ const NOTES = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.51];
 /* All birthday maths runs on Riyadh time (UTC+3, no daylight saving), whatever her phone's
    time zone, so the countdown ends at exactly midnight of the 26th in Riyadh. */
 const DAY = 86_400_000;
+const BDAY_OPEN_DAYS = 7;
 const RIYADH = 3 * 3_600_000;
 function riyadh(ms: number) {
   const d = new Date(ms + RIYADH);
@@ -301,6 +304,7 @@ export function RemasOcean() {
   const [songNote, setSongNote] = useState<string | null>(null);
   const [songBusy, setSongBusy] = useState(false);
   const [tab, setTab] = useState<"sea" | "bday">("sea");
+  const [bday, setBday] = useState<BdaySave>({});
   const [scores, setScores] = useState<Scores>({});
   const [favs, setFavs] = useState<string[]>([]);
   const [seenUpdates, setSeenUpdates] = useState<string[]>([]);
@@ -356,6 +360,7 @@ export function RemasOcean() {
         const fv = arr<string>(st.favs); if (fv) setFavs(fv);
         const su = arr<string>(st.seenUpdates); if (su) setSeenUpdates(su);
         const sg = arr<Song>(st.songs); if (sg) { setSongs(sg); playlistRef.current = [DEFAULT_SONG, ...sg]; }
+        if (st.bday && typeof st.bday === "object") setBday(b => ({ ...(st.bday as BdaySave), ...b }));
         if (st.games && typeof st.games === "object") setScores(st.games as Scores);
         setReady(true);
       })
@@ -650,6 +655,19 @@ export function RemasOcean() {
     if (!yt.current.ready) return;
     if (on) yt.current.player?.playVideo(); else yt.current.player?.pauseVideo();
   };
+  /* the birthday melody plays alone: her song waits, then carries on */
+  const hushSong = useCallback(() => {
+    const st = yt.current;
+    if (st.want && st.ready) st.player?.pauseVideo();
+    return () => { if (st.want && st.ready) st.player?.playVideo(); };
+  }, []);
+  const saveBday = (change: (latest: BdaySave) => BdaySave) =>
+    setBday(b => { const n = change(b); if (ready) save("bday", n); return n; });
+  const openBday = () => {
+    if (tab !== "bday") track("bday-tab");
+    setTab("bday");
+    document.querySelector(".remas-root")?.scrollTo({ top: 0, behavior: "smooth" });
+  };
   const changeVolume = (v: number) => {
     setVolume(v);
     volRef.current = v;
@@ -807,61 +825,21 @@ export function RemasOcean() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [allBlown]);
 
-  /* Blow out the candles with the microphone. Written for iPhone and iPad Safari:
-     - the audio context is created and resumed inside the tap, before any await, or iOS keeps it paused;
-     - iOS voice processing is turned off where allowed, since it filters out blowing as noise;
-     - the trigger adapts to the room's noise level instead of using one fixed loudness. */
+  /* microphone details live in blow.ts, shared with the birthday cake */
   const listenForBlow = async () => {
     if (listening) { micRef.current?.stop(); return; }
     setMicNote(null);
-    if (!navigator.mediaDevices?.getUserMedia) { setMicNote("المايك مو متاح هنا. اضغطي على الشموع بإصبعك 🕯️"); return; }
-    const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    const ctx = new AC();
-    const resumed = ctx.resume().catch(() => {});
-    let stream: MediaStream;
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
-    } catch (e) {
-      ctx.close().catch(() => {});
-      const denied = e instanceof DOMException && (e.name === "NotAllowedError" || e.name === "SecurityError");
-      setMicNote(denied
-        ? "المايك مقفول. اسمحي له من إعدادات المتصفح (Safari ← إعدادات الموقع ← الميكروفون)، أو اضغطي على الشموع بإصبعك 🕯️"
-        : "ما اشتغل المايك. اضغطي على الشموع بإصبعك 🕯️");
-      return;
-    }
-    await resumed;
-    if (ctx.state !== "running") await ctx.resume().catch(() => {});
-    const an = ctx.createAnalyser();
-    an.fftSize = 1024;
-    ctx.createMediaStreamSource(stream).connect(an);
-    const buf = new Float32Array(an.fftSize);
-    let raf = 0, lastBlow = 0, loud = 0, floor = 0.01, lastLevel = 0;
-    const loop = () => {
-      an.getFloatTimeDomainData(buf);
-      let sum = 0;
-      for (const v of buf) sum += v * v;
-      const rms = Math.sqrt(sum / buf.length);
-      const t = performance.now();
-      const threshold = Math.max(0.045, floor * 4);
-      if (rms > threshold) loud++;
-      else { loud = 0; floor = floor * 0.95 + rms * 0.05; }
-      if (loud >= 3 && t - lastBlow > 350) { lastBlow = t; loud = 0; blowCandle(); }
-      if (t - lastLevel > 90) { lastLevel = t; setMicLevel(Math.min(1, rms / (threshold * 1.6))); }
-      raf = requestAnimationFrame(loop);
-    };
-    loop();
-    micRef.current = {
-      stop: () => {
-        cancelAnimationFrame(raf);
-        stream.getTracks().forEach(tr => tr.stop());
-        ctx.close().catch(() => {});
+    const stop = await startBlow({
+      onBlow: () => blowCandle(), onLevel: setMicLevel, onNote: setMicNote,
+      onStop: () => {
         micRef.current = null;
         setListening(false);
-        setMicLevel(0);
         /* iOS can pause other audio while the mic is on: bring the song back */
         if (yt.current.want && yt.current.ready) yt.current.player?.playVideo();
       },
-    };
+    });
+    if (!stop) return;
+    micRef.current = { stop };
     setListening(true);
   };
 
@@ -1038,7 +1016,10 @@ export function RemasOcean() {
     if (r.m < BIRTH.month || (r.m === BIRTH.month && r.d < BIRTH.day)) age--;
     const turning = birthYearOf(bd) - BIRTH.year;
     const forecast = FORECASTS[(r.d + r.m - 1) % FORECASTS.length];
-    return { d, hh, mm, ss, daysAlive, age, turning, today: isBirthdayToday(now) || forceBday, forecast };
+    /* the tab opens at midnight of the 26th and stays open for a week */
+    const lastBd = riyadhMidnight(BIRTH.year + age, BIRTH.month, BIRTH.day);
+    const inWeek = now.getTime() - lastBd < BDAY_OPEN_DAYS * DAY;
+    return { d, hh, mm, ss, daysAlive, age, turning, today: isBirthdayToday(now) || forceBday, forecast, bdayOpen: inWeek || forceBday, bdayAge: inWeek ? age : turning };
   }, [now, forceBday]);
 
   const stockInfo = useMemo(() => {
@@ -1214,17 +1195,17 @@ export function RemasOcean() {
 
           <nav className="remas-tabs" role="tablist" aria-label="أقسام الصفحة" onClick={(e) => e.stopPropagation()}>
             <button role="tab" aria-selected={tab === "sea"} onClick={() => setTab("sea")}>البحر</button>
-            <button role="tab" aria-selected={tab === "bday"} onClick={() => { if (tab !== "bday") track("bday-tab"); setTab("bday"); window.scrollTo({ top: 0, behavior: "smooth" }); }}>
-              عيد ميلادك {stats?.today ? "🎂" : "🔒"}
+            <button role="tab" aria-selected={tab === "bday"} onClick={openBday}>
+              عيد ميلادك {stats?.bdayOpen ? "🎂" : "🔒"}
             </button>
           </nav>
 
           {/* ── Birthday tab: locked until 26 Dec, midnight Riyadh ── */}
-          {tab === "bday" && stats && (
-            <section className={`remas-card remas-bday ${stats.today ? "remas-bday--open" : ""}`} role="tabpanel" aria-label="عيد ميلادك">
-              {stats.today ? (
-                <p className="remas-bday__open remas-pop">كل عام وانتِ بخير يا ريماس 🎂<br /><small>انفتح لك 💙</small></p>
-              ) : (
+          {tab === "bday" && stats?.bdayOpen && now && (
+            <Birthday now={now} age={stats.bdayAge} born={riyadhMidnight(BIRTH.year, BIRTH.month, BIRTH.day)} saved={bday} onSave={saveBday} hearts={spawnHearts} hushSong={hushSong} />
+          )}
+          {tab === "bday" && stats && !stats.bdayOpen && (
+            <section className="remas-card remas-bday" role="tabpanel" aria-label="عيد ميلادك">
                 <div className="remas-bday__lock">
                   <svg viewBox="0 0 24 24" aria-hidden><rect x="5" y="10.5" width="14" height="10" rx="2" /><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3" /><circle cx="12" cy="15.5" r="1.3" /></svg>
                   <p className="remas-bday__title">عيد ميلادك</p>
@@ -1233,7 +1214,6 @@ export function RemasOcean() {
                     <span><b>{stats.d}</b>يوم</span><span><b>{pad(stats.hh)}</b>ساعة</span><span><b>{pad(stats.mm)}</b>دقيقة</span><span><b>{pad(stats.ss)}</b>ثانية</span>
                   </div>
                 </div>
-              )}
             </section>
           )}
 
@@ -1253,6 +1233,7 @@ export function RemasOcean() {
                   <div><b>{pad(stats.ss)}</b><span>ثانية</span></div>
                 </div>
               )}
+              {stats.today && <button className="remas-b-main" onClick={openBday}>{bday.opened ? "ارجعي لهداياك 🎂" : "وصلتك هدية، افتحيها 🎁"}</button>}
               <p className="remas-card__foot">
                 {stats.age} سنة · {stats.daysAlive.toLocaleString("en-US")} يوم وانتِ تخلين الدنيا أحلى 🌍
               </p>
